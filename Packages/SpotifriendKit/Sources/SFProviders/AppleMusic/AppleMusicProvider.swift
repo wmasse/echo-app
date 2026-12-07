@@ -114,7 +114,7 @@ final class AppleMusicProvider {
         if let token = error as? MusicTokenRequestError {
             switch token {
             case .developerTokenRequestFailed:
-                return "This build of Spotifriend isn't signed for Apple Music yet, so it uses Apple's public catalog and previews."
+                return "This build of Echo isn't signed for Apple Music yet, so it uses Apple's public catalog and previews."
             case .permissionDenied:
                 return "Apple Music access is turned off in Settings."
             case .userNotSignedIn:
