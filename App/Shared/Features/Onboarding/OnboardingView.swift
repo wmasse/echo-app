@@ -1,13 +1,14 @@
 import SwiftUI
-import UniformTypeIdentifiers
 import SFCore
 import SFDesign
 
-/// First run: four calm pages, each skippable. What it is → connect music → you → first friends.
+/// First run, value first: see the idea (real covers, credited to friends) → connect and see your
+/// own music arrive → credit a friend for a song or two → your name, prefilled. Every step skippable.
 struct OnboardingView: View {
-    enum Step: Int, CaseIterable { case welcome, connect, you, friends }
+    enum Step: Int, CaseIterable { case welcome, connect, credit, you }
 
     @Environment(LibraryStore.self) private var library
+    @Environment(MusicHub.self) private var music
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @State private var step: Step = .welcome
@@ -65,8 +66,8 @@ struct OnboardingView: View {
                 switch s {
                 case .welcome: WelcomePage()
                 case .connect: ConnectPage()
-                case .you: YouPage(name: $name, emoji: $emoji, colorIndex: $colorIndex, onSubmit: next)
-                case .friends: FirstFriendsPage()
+                case .credit: CreditFriendsPage()
+                case .you: YouPage(name: $name, emoji: $emoji, colorIndex: $colorIndex, onSubmit: primary)
                 }
             }
             .frame(maxWidth: 520, alignment: .leading)
@@ -96,7 +97,7 @@ struct OnboardingView: View {
                 .transition(.opacity)
             }
             Spacer()
-            if step != .friends {
+            if step != .you {
                 Button("Skip") { finish() }
                     .buttonStyle(.inline(Theme.inkSecondary))
                     .accessibilityHint("Finish setting up later")
@@ -136,17 +137,29 @@ struct OnboardingView: View {
     private var primaryTitle: String {
         switch step {
         case .welcome: "Get started"
-        case .connect: "Continue"
-        case .you: name.trimmingCharacters(in: .whitespaces).isEmpty ? "Not now" : "Continue"
-        case .friends: library.friends.isEmpty ? "Start listening" : "Done"
+        case .connect: music.isAnyConnected ? "Continue" : "Skip for now"
+        case .credit: library.picks.isEmpty ? "Not now" : "Continue"
+        case .you: "Open Echo"
         }
     }
 
     private func primary() {
-        if step == .friends { finish() } else { next() }
+        if step == .you { finish() } else { next() }
     }
 
-    private func next() { go(1) }
+    private func next() {
+        if step == .credit { prefillName() }
+        go(1)
+    }
+
+    /// The name your music service knows you by, if you haven't typed one.
+    private func prefillName() {
+        guard name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        for account in music.accounts {
+            if case .connected(let n, _) = account.state { name = n; return }
+            if case .limited(let n, _) = account.state, n != account.service.displayName { name = n; return }
+        }
+    }
 
     private func go(_ delta: Int) {
         guard let s = Step(rawValue: step.rawValue + delta) else { return }
@@ -176,51 +189,47 @@ struct OnboardingView: View {
 
 // MARK: - 1. Welcome
 
+/// Show, don't tell: real covers, each credited to the friend who sent it.
 private struct WelcomePage: View {
+    private let wall: [(Int, String, Int)] = [(6, "Maya", 9), (4, "Jordan", 1), (9, "Sam", 4), (2, "Maya", 9), (10, "Jordan", 1), (3, "Sam", 4)]
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xxl) {
-            EchoRings(color: Theme.accent, isAnimating: true, rings: 4)
-                .frame(width: 132, height: 132)
-                .frame(maxWidth: .infinity)
-                .padding(.top, Theme.Space.l)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Space.s), count: 3), spacing: Theme.Space.s) {
+                ForEach(Array(wall.enumerated()), id: \.offset) { i, entry in
+                    let item = SampleData.catalog[entry.0]
+                    let friend = Friend(name: entry.1, colorIndex: entry.2)
+                    GeometryReader { geo in
+                        ArtworkView(item, size: geo.size.width, radius: 12)
+                            .overlay(alignment: .bottomLeading) {
+                                HStack(spacing: 4) {
+                                    FriendAvatar(friend, size: 18)
+                                    Text(entry.1).font(.system(size: 11, weight: .semibold))
+                                }
+                                .padding(.leading, 3).padding(.trailing, 8).padding(.vertical, 3)
+                                .background(.ultraThinMaterial, in: Capsule())
+                                .padding(6)
+                            }
+                    }
+                    .aspectRatio(1, contentMode: .fit)
+                    .rotationEffect(.degrees(i.isMultiple(of: 2) ? -1.5 : 1.5))
+                }
+            }
+            .frame(maxWidth: 340)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+            .padding(.top, Theme.Space.s)
 
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 Text("Remember who put you on.")
                     .font(.system(.largeTitle, design: .serif).weight(.semibold))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Echo keeps the songs your friends send you, credited to them — and turns the ones you love into mixes.")
+                Text("Every song a friend gets you into, kept with their name on it — and Echo turns the ones you love into mixes, for you and for them.")
                     .font(Theme.Typography.body)
                     .foregroundStyle(Theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                Point(symbol: "person.2", title: "Picks from friends",
-                      text: "Paste a link, a whole group chat, or what's playing. It's saved with who sent it.")
-                Point(symbol: "dot.radiowaves.left.and.right", title: "Mixes from a few songs",
-                      text: "Start from a few songs, or a friend, and Echo builds the rest.")
-                Point(symbol: "heart", title: "Whose taste hits",
-                      text: "See which friends you love most — and send the favour back.")
-            }
-        }
-    }
-
-    private struct Point: View {
-        let symbol: String, title: String, text: String
-        var body: some View {
-            HStack(alignment: .top, spacing: Theme.Space.m) {
-                Image(systemName: symbol)
-                    .font(.system(size: 19, weight: .medium))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(Theme.Typography.headline).foregroundStyle(Theme.ink)
-                    Text(text).font(Theme.Typography.meta).foregroundStyle(Theme.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -228,12 +237,15 @@ private struct WelcomePage: View {
 // MARK: - 2. Connect
 
 private struct ConnectPage: View {
+    @Environment(MusicHub.self) private var music
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
-            PageTitle("Bring your music",
-                      "Connect where you listen — one, both, or neither. You can change this any time in Settings.")
+            OnboardingTitle("Bring your music",
+                            "Connect where you listen and your recent plays and liked songs come with you. Or skip — search and previews work without an account.")
             ConnectServicesView()
+            if music.isAnyConnected { FoundYourMusic() }
         }
+        .animation(Theme.Motion.smooth, value: music.isAnyConnected)
     }
 }
 
@@ -254,8 +266,8 @@ private struct YouPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
-            PageTitle("What do friends call you?",
-                      "It's how you show up when you send someone a song or an invite.")
+            OnboardingTitle("What do friends call you?",
+                            "It's how you show up when you send someone a song or an invite.")
 
             HStack(spacing: Theme.Space.m) {
                 FriendAvatar(preview, size: 72)
@@ -325,148 +337,5 @@ private struct YouPage: View {
                 }
             }
         }
-    }
-}
-
-// MARK: - 4. First friends
-
-private struct FirstFriendsPage: View {
-    @Environment(LibraryStore.self) private var library
-    @State private var newName = ""
-    @State private var showContacts = false
-    @State private var showImporter = false
-    @State private var importNote: (text: String, ok: Bool)?
-    @FocusState private var nameFocused: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xl) {
-            PageTitle("Who puts you on?",
-                      "Add a few people whose taste you trust. You can always add more later.")
-
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                #if os(iOS)
-                Button { showContacts = true } label: {
-                    Label("Choose from Contacts", systemImage: "person.crop.circle.badge.plus")
-                }
-                .buttonStyle(.inline)
-                .padding(.leading, -10)
-                .background(ContactPicker(isPresented: $showContacts) { picked in
-                    for f in picked where !library.friends.contains(where: { $0.contactIdentifier == f.contactIdentifier }) {
-                        library.addFriend(f)
-                    }
-                    if !picked.isEmpty { Haptics.success() }
-                })
-                #endif
-
-                HStack(spacing: Theme.Space.s) {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 22))
-                        .foregroundStyle(newName.isEmpty ? Theme.inkTertiary : Theme.accent)
-                        .onTapGesture(perform: add)
-                        .accessibilityHidden(true)
-                    TextField("Add by name", text: $newName)
-                        .font(Theme.Typography.body)
-                        .textFieldStyle(.plain)
-                        .focused($nameFocused)
-                        .submitLabel(.done)
-                        .onSubmit(add)
-                        #if os(iOS)
-                        .textContentType(.name)
-                        .textInputAutocapitalization(.words)
-                        #endif
-                    if !newName.isEmpty {
-                        Button("Add", action: add).buttonStyle(.inline)
-                    }
-                }
-                .frame(minHeight: 44)
-            }
-
-            if !library.friends.isEmpty {
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    ForEach(library.sortedFriends) { f in
-                        HStack(spacing: Theme.Space.s) {
-                            FriendAvatar(f, size: 36)
-                            Text(f.name).font(Theme.Typography.headline).foregroundStyle(Theme.ink)
-                            Spacer()
-                            Button {
-                                Haptics.tap()
-                                withAnimation(Theme.Motion.smooth) { library.deleteFriend(f.id) }
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.system(size: 18))
-                                    .foregroundStyle(Theme.inkTertiary)
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Remove \(f.firstName)")
-                        }
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                    }
-                }
-                .animation(Theme.Motion.smooth, value: library.friends.map(\.id))
-            }
-
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text("Coming from Spotifriend 1?").font(Theme.Typography.headline).foregroundStyle(Theme.ink)
-                Text("Bring your friends and every pick with you. Nothing here is replaced.")
-                    .font(Theme.Typography.meta).foregroundStyle(Theme.inkSecondary)
-                Button { showImporter = true } label: {
-                    Label("Import a backup", systemImage: "tray.and.arrow.down")
-                }
-                .buttonStyle(.inline)
-                .padding(.leading, -10)
-                if let importNote {
-                    Label(importNote.text, systemImage: importNote.ok ? "checkmark.circle.fill" : "exclamationmark.circle")
-                        .font(Theme.Typography.meta)
-                        .foregroundStyle(importNote.ok ? Theme.positive : Theme.inkSecondary)
-                }
-            }
-        }
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
-            guard case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let r = try library.importData(Data(contentsOf: url))
-                importNote = ("Imported \(r.friends) friends and \(r.picks) songs", true)
-                Haptics.success()
-            } catch {
-                importNote = ("That file doesn't look like an Echo or Spotifriend backup.", false)
-            }
-        }
-    }
-
-    private func add() {
-        let n = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !n.isEmpty else { return }
-        Haptics.success()
-        withAnimation(Theme.Motion.smooth) { _ = library.addFriend(name: n) }
-        newName = ""
-        nameFocused = true
-    }
-}
-
-// MARK: - Shared
-
-private struct PageTitle: View {
-    let title: String
-    let subtitle: String
-    init(_ title: String, _ subtitle: String) { self.title = title; self.subtitle = subtitle }
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(title)
-                .font(.system(.largeTitle, design: .serif).weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(subtitle)
-                .font(Theme.Typography.body)
-                .foregroundStyle(Theme.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
     }
 }

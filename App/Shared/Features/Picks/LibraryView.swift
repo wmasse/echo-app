@@ -16,6 +16,8 @@ struct LibraryView: View {
     /// The list view's primary action (tap / double-click / Return) has no link to tap, so it pushes from here.
     @State private var openPickID: UUID?
     @AppStorage(CollectionStyle.storageKey) private var collectionStyle: CollectionStyle = .grid
+    /// From friends (your picks) or yours (what you played and liked on your service).
+    @AppStorage("library.scope") private var scope: LibraryScope = .friends
     #if os(iOS)
     @State private var editMode: EditMode = .inactive
     private var isSelecting: Bool { editMode.isEditing }
@@ -32,7 +34,9 @@ struct LibraryView: View {
     var body: some View {
         let results = results
         Group {
-            if collectionStyle == .grid { grid(results) } else { list(results) }
+            if scope == .yours {
+                YourMusicLibrary(query: query)
+            } else if collectionStyle == .grid { grid(results) } else { list(results) }
         }
         .pageBackground()
         .navigationTitle("Library")
@@ -225,6 +229,13 @@ struct LibraryView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Picker("Show", selection: $scope) {
+                ForEach(LibraryScope.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+        }
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 Picker("Sort", selection: $sort) {
@@ -413,4 +424,11 @@ enum PickSort: String, CaseIterable, Identifiable {
     let s = AppServices.preview()
     return NavigationStack { LibraryView() }
         .previewServices(s)
+}
+
+/// Library's two halves: what friends put you on to, and your own listening.
+enum LibraryScope: String, CaseIterable, Identifiable {
+    case friends, yours
+    var id: String { rawValue }
+    var label: String { self == .friends ? "From friends" : "Yours" }
 }

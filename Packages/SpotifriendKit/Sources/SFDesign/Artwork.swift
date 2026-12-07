@@ -26,19 +26,27 @@ public struct ArtworkView: View {
         return size >= 120 ? Theme.Radius.artLarge : Theme.Radius.art * (size / 56).clamped(0.6, 1.2)
     }
 
+    @Environment(\.displayScale) private var displayScale
+    @State private var image: CGImage?
+    @State private var missing = false
+
+    private var pixels: Int { Int((size * displayScale).rounded(.up)) }
+
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
-        AsyncImage(url: item.artworkURL, transaction: Transaction(animation: Theme.Motion.smooth)) { phase in
-            switch phase {
-            case .success(let image):
-                image.resizable().scaledToFill()
-            default:
-                ZStack {
-                    item.tint.opacity(0.35)
-                    Image(systemName: item.kind.symbol)
-                        .font(.system(size: size * 0.32, weight: .regular))
-                        .foregroundStyle(Theme.inkTertiary)
-                }
+        ZStack {
+            // Placeholder: the art's own colour, so the page doesn't flash grey while covers arrive.
+            LinearGradient(colors: [item.tint.opacity(0.55), item.tint.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            if missing {
+                Image(systemName: item.kind.symbol)
+                    .font(.system(size: size * 0.3, weight: .regular))
+                    .foregroundStyle(.white.opacity(0.75))
+            }
+            if let image {
+                Image(decorative: image, scale: displayScale)
+                    .resizable()
+                    .scaledToFill()
+                    .transition(.opacity)
             }
         }
         .frame(width: size, height: size)
@@ -48,6 +56,16 @@ public struct ArtworkView: View {
             if glow {
                 shape.fill(item.tint).blur(radius: size * 0.18).opacity(0.55).offset(y: size * 0.08).scaleEffect(0.9)
             }
+        }
+        .task(id: "\(item.id)|\(item.artworkURL?.absoluteString ?? "")|\(pixels)") {
+            if let hit = ArtworkLoader.shared.cached(item, pixels: pixels) {
+                image = hit; missing = false; return
+            }
+            image = nil
+            let loaded = await ArtworkLoader.shared.image(for: item, pixels: pixels)
+            guard !Task.isCancelled else { return }
+            withAnimation(Theme.Motion.smooth) { image = loaded }
+            missing = loaded == nil
         }
         .accessibilityHidden(true)
     }

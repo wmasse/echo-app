@@ -17,9 +17,11 @@ struct HomeView: View {
                 greeting
                 if let np = music.nowPlaying { WhoPutYouOn(nowPlaying: np) }
                 if library.friends.isEmpty {
+                    YourMusicSection()
                     firstRun
                 } else {
                     upNext
+                    YourMusicSection()
                     newFromFriends
                     WeeklyRecap()
                 }

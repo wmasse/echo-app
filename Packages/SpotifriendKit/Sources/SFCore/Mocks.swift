@@ -94,7 +94,22 @@ public final class MockSocialBackend: SocialBackend {
 // MARK: - Sample data (previews, screenshots, first-run demo)
 
 public enum SampleData {
-    static func art(_ n: Int) -> URL? { URL(string: "https://picsum.photos/seed/sf\(n)/600") }
+    /// Real album covers (Apple's public catalog artwork), so previews and the demo look like the app.
+    static let covers = [
+        "Music125/v4/00/06/f3/0006f34f-a5cf-a6bf-edbe-62b826faf64c/dj.srbbhdke.jpg",
+        "Music221/v4/20/4c/6e/204c6ef3-8e95-4cee-2256-202ca62aebed/60220.jpg",
+        "Music115/v4/39/91/4f/39914f60-e9aa-4ae9-3962-44b0a5e5d570/656605150062.jpg",
+        "Music125/v4/09/e0/d5/09e0d559-0682-f0f0-5e0c-3cd11e3114fd/beachhouse_depressioncherry_2400_300.jpg",
+        "Music115/v4/bb/45/68/bb4568f3-68cd-619d-fbcb-4e179916545d/BlondCover-Final.jpg",
+        "Music115/v4/bb/45/68/bb4568f3-68cd-619d-fbcb-4e179916545d/BlondCover-Final.jpg",
+        "Music124/v4/1b/50/ad/1b50adc8-139b-1ad9-8500-cc2eb93faf17/888880730831.jpg",
+        "Music115/v4/bb/45/68/bb4568f3-68cd-619d-fbcb-4e179916545d/BlondCover-Final.jpg",
+        "Music221/v4/f2/47/06/f24706bc-a90c-f730-bd8a-586ddde8af3e/829299184631.jpg",
+        "Music112/v4/b5/a6/91/b5a69171-5232-3d5b-9c15-8963802f83dd/15UMGIM15814.rgb.jpg",
+        "Music221/v4/4c/e1/51/4ce15131-7ac5-daf5-bf62-0202f27d691d/887830015998.png",
+        "Music122/v4/62/93/13/6293132e-20ff-67ab-3d1f-96bb6797a6ba/196589564955.jpg",
+    ]
+    static func art(_ n: Int) -> URL? { URL(string: "https://is1-ssl.mzstatic.com/image/thumb/\(covers[n - 1])/600x600bb.jpg") }
 
     public static let catalog: [MusicItem] = [
         MusicItem(kind: .track, name: "Seventeen", artistNames: ["Sharon Van Etten"], albumName: "Remind Me Tomorrow", artworkURL: art(1), durationMs: 270_000, releaseYear: "2019", artworkColorHex: "#B5523B"),
