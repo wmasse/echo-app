@@ -101,10 +101,10 @@ struct SplitShell: View {
             ToolbarItem(placement: .topBarTrailing) { YouButton() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            // NowPlayingBar draws its own surface, and nothing at all when nothing plays.
             NowPlayingBar()
                 .padding(.horizontal, Theme.Space.xs)
-                .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.card))
-                .padding(Theme.Space.xs)
+                .padding(.bottom, Theme.Space.xs)
         }
         #endif
     }

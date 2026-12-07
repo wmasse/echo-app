@@ -13,6 +13,8 @@ struct RootView: View {
     @Environment(MusicHub.self) private var music
     @Environment(\.scenePhase) private var scenePhase
     @State private var shell = ShellModel()
+    /// The incoming share whose sheet is up (so dismissing it never drops the next one).
+    @State private var displayedShare: IncomingShare?
 
     var body: some View {
         @Bindable var router = router
@@ -41,7 +43,9 @@ struct RootView: View {
             .sheet(isPresented: $shell.showSettings) { SettingsSheet() }
             #endif
             // Until the social session's `.incomingShares()` lands, the shell presents the first pending share.
-            .sheet(item: incomingShare) { IncomingShareSheet(share: $0.share) }
+            .sheet(item: incomingShare, onDismiss: shareDismissed) { item in
+                IncomingShareSheet(share: item.share).onAppear { displayedShare = item.share }
+            }
             .alert(router.alert?.title ?? "", isPresented: alertShown, presenting: router.alert) { _ in
                 Button("OK", role: .cancel) {}
             } message: { Text($0.message) }
@@ -134,11 +138,14 @@ struct RootView: View {
         Binding(
             get: { library.profile.onboardingCompleted ? social.pending.first.map(IdentifiedShare.init) : nil },
             set: { new in
-                // Dismissed by swipe or by the sheet: drop the share it was showing.
-                if new == nil, let first = social.pending.first { social.dismiss(first) }
+                // Swiped away: forget the share that was showing — only that one, and only if the
+                // sheet didn't already accept/dismiss it (then the next pending share comes up).
+                if new == nil, let shown = displayedShare, social.pending.contains(shown) { social.dismiss(shown) }
             }
         )
     }
+
+    private func shareDismissed() { displayedShare = nil }
 }
 
 /// `IncomingShare` isn't Identifiable; give the sheet a stable identity per share.
