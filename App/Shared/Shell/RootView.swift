@@ -14,7 +14,6 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var shell = ShellModel()
     /// The incoming share whose sheet is up (so dismissing it never drops the next one).
-    @State private var displayedShare: IncomingShare?
 
     var body: some View {
         @Bindable var router = router
@@ -32,11 +31,7 @@ struct RootView: View {
             #if os(iOS)
             .sheet(isPresented: $shell.showSettings) { SettingsSheet() }
             #endif
-            // TODO(merge): replace with `.incomingShares()` from Features/Social and delete this sheet,
-            // `incomingShare`, `displayedShare`, `shareDismissed` and `IdentifiedShare` (or shares show twice).
-            .sheet(item: incomingShare, onDismiss: shareDismissed) { item in
-                IncomingShareSheet(share: item.share).onAppear { displayedShare = item.share }
-            }
+            .incomingShares()
             .alert(router.alert?.title ?? "", isPresented: alertShown, presenting: router.alert) { _ in
                 Button("OK", role: .cancel) {}
             } message: { Text($0.message) }
@@ -121,25 +116,6 @@ struct RootView: View {
     private var alertShown: Binding<Bool> {
         Binding(get: { router.alert != nil }, set: { if !$0 { router.alert = nil } })
     }
-
-    private var incomingShare: Binding<IdentifiedShare?> {
-        Binding(
-            get: { library.profile.onboardingCompleted ? social.pending.first.map(IdentifiedShare.init) : nil },
-            set: { new in
-                // Swiped away: forget the share that was showing — only that one, and only if the
-                // sheet didn't already accept/dismiss it (then the next pending share comes up).
-                if new == nil, let shown = displayedShare, social.pending.contains(shown) { social.dismiss(shown) }
-            }
-        )
-    }
-
-    private func shareDismissed() { displayedShare = nil }
-}
-
-/// `IncomingShare` isn't Identifiable; give the sheet a stable identity per share.
-struct IdentifiedShare: Identifiable {
-    let share: IncomingShare
-    var id: Int { share.hashValue }
 }
 
 #if os(iOS)

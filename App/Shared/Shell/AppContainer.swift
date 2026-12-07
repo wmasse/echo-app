@@ -64,7 +64,7 @@ enum AppContainer {
 
     /// After launch: now-playing polling (unless turned off in Settings) and the online library sync.
     static func startListening(_ s: AppServices) {
-        // TODO(merge): `(s.social.backend as? LiveSocialBackend)?.startLibrarySync(store: s.library)` once SFSocial lands.
+        (s.social.backend as? LiveSocialBackend)?.startLibrarySync(store: s.library)
         if UserDefaults.standard.object(forKey: SettingsKeys.nowPlayingPolling) as? Bool ?? true {
             s.music.startPolling()
         }
