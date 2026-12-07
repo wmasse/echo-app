@@ -15,6 +15,7 @@ struct PickDetailView: View {
     @State private var myNote = ""
     @State private var noteLoaded = false
     @State private var savingToLibrary = false
+    @State private var heroVisible = true
     @FocusState private var editingNote: Bool
 
     private var actions: PickActions { PickActions(library: library, music: music, router: router) }
@@ -33,41 +34,26 @@ struct PickDetailView: View {
     private func page(_ pick: Pick) -> some View {
         let wide = sizeClass == .regular
         return ScrollView {
-            VStack(alignment: .leading, spacing: 36) {
-                if wide {
-                    HStack(alignment: .center, spacing: Theme.Space.xxl) {
-                        art(pick, size: 300)
-                        titleBlock(pick, alignment: .leading)
-                    }
-                } else {
-                    VStack(spacing: Theme.Space.l) {
-                        art(pick, size: 280)
-                        titleBlock(pick, alignment: .center)
-                    }
-                    .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 0) {
+                hero(pick, column: wide ? 860 : 640)
+                VStack(alignment: .leading, spacing: 36) {
+                    reactions(pick)
+                    credits(pick)
+                    notes(pick)
+                    facts(pick)
                 }
-                reactions(pick)
-                credits(pick)
-                notes(pick)
-                more(pick)
-                facts(pick)
+                .padding(.top, Theme.Space.l)
+                .padding(.bottom, Theme.Space.xxxl)
+                .readableColumn(wide ? 860 : 640)
             }
-            .padding(.top, Theme.Space.l)
-            .padding(.bottom, Theme.Space.xxxl)
-            .readableColumn(wide ? 860 : 640)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(AmbientBackground(pick.item.tint, intensity: 0.45))
-        .navigationTitle(pick.item.name)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
+        .pageBackground()
+        .heroChrome(title: pick.item.name, heroVisible: $heroVisible)
         .toolbar {
-            if let url = music.shareURL(for: pick.item) {
+            if !heroVisible {
                 ToolbarItem(placement: .primaryAction) {
-                    ShareLink(item: url, subject: Text(pick.item.name), message: Text("\(pick.item.name) by \(pick.item.artistLine)")) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                    }
+                    Menu { moreItems(pick) } label: { Label("More", systemImage: "ellipsis") }
                 }
             }
         }
@@ -80,79 +66,77 @@ struct PickDetailView: View {
         .onDisappear { commitNote() }
     }
 
-    // MARK: Art + title
+    // MARK: Hero
 
-    private func art(_ pick: Pick, size: CGFloat) -> some View {
-        let playing = actions.isPreviewing(pick.item)
-        return Button { actions.togglePreview(pick.item) } label: {
-            ArtworkView(pick.item, size: size, glow: true)
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(.white)
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 54, height: 54)
-                        .background(.black.opacity(0.35), in: Circle())
-                        .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
-                        .padding(Theme.Space.m)
-                }
-        }
-        .buttonStyle(TactileStyle(radius: Theme.Radius.artLarge, hoverFill: false))
-        .accessibilityLabel(playing ? "Stop preview" : (music.isAnyConnected ? "Play \(pick.item.name)" : "Play preview of \(pick.item.name)"))
-    }
+    private func hero(_ pick: Pick, column: CGFloat) -> some View {
+        let friends = library.friends(pick.friendIDs)
+        let previewing = actions.isPreviewing(pick.item)
+        var eyebrow = [friends.isEmpty ? pick.item.kind.label : "From \(joinedNames(friends))", When.ago(pick.addedAt)]
+        if friends.isEmpty, let year = pick.item.releaseYear { eyebrow.append(year) }
+        let line = [pick.item.artistLine, pick.item.kind == .track ? pick.item.albumName : nil]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
 
-    private func titleBlock(_ pick: Pick, alignment: HorizontalAlignment) -> some View {
-        let textAlign: TextAlignment = alignment == .center ? .center : .leading
-        let saved = music.isSaved(pick.item) ?? false
-        return VStack(alignment: alignment, spacing: Theme.Space.xs) {
-            Text(pick.item.kind.label.uppercased())
-                .font(Theme.Typography.eyebrow)
-                .foregroundStyle(Theme.inkTertiary)
-            Text(pick.item.name)
-                .font(.system(.largeTitle, design: .serif).weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(textAlign)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(pick.item.artistLine)
-                .font(Theme.Typography.title)
-                .foregroundStyle(Theme.inkSecondary)
-                .multilineTextAlignment(textAlign)
-            if let meta = metaLine(pick.item) {
-                Text(meta).font(Theme.Typography.meta).foregroundStyle(Theme.inkTertiary)
-            }
-            HStack(spacing: 0) {
-                Button {
-                    if !music.isAnyConnected { actions.togglePreview(pick.item) } else { actions.play(pick.item) }
-                } label: {
-                    let previewing = actions.isPreviewing(pick.item)
-                    ActionLabel(music.isAnyConnected ? "Play" : (previewing ? "Stop" : "Preview"),
-                                symbol: previewing && !music.isAnyConnected ? "stop.fill" : "play.fill")
-                }
-                .buttonStyle(.inline(Theme.accent, prominent: true))
-                Button { actions.open(pick.item) } label: { ActionLabel(music.activeService.map { "Open in \($0.displayName)" } ?? "Open", symbol: "arrow.up.forward.app") }
-                    .buttonStyle(.inline)
-                if music.isAnyConnected {
-                    Button { toggleSaved(pick.item, saved: saved) } label: {
-                        if savingToLibrary {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            ActionLabel(saved ? "In library" : "Save", symbol: saved ? "checkmark" : "plus")
-                        }
-                    }
-                    .buttonStyle(.inline(saved ? Theme.inkSecondary : Theme.accent))
-                    .disabled(savingToLibrary)
-                    .accessibilityLabel(saved ? "Remove from your library" : "Save to your library")
+        return ArtHero(item: pick.item, fallback: pick.item.tint, eyebrow: eyebrow.joined(separator: " · "),
+                       title: pick.item.name, line: line, column: column,
+                       artLabel: previewing ? "Stop preview" : "Play preview of \(pick.item.name)",
+                       onArtTap: { actions.togglePreview(pick.item) }) {
+            if !friends.isEmpty {
+                HStack(spacing: -8) {
+                    ForEach(friends.prefix(3)) { HeroAvatar(friend: $0) }
                 }
             }
-            .padding(.top, Theme.Space.xs)
-            .padding(.horizontal, alignment == .leading ? -10 : 0)
+        } strip: {
+            ViewThatFits(in: .horizontal) {
+                strip(pick, compact: false)
+                strip(pick, compact: true)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: alignment == .center ? .center : .leading)
     }
 
-    private func metaLine(_ item: MusicItem) -> String? {
-        let parts = [item.kind == .track ? item.albumName : nil, item.releaseYear, item.durationText].compactMap { $0 }.filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    private func strip(_ pick: Pick, compact: Bool) -> some View {
+        let previewing = actions.isPreviewing(pick.item)
+        let connected = music.isAnyConnected
+        return HeroStrip {
+            Button {
+                if connected { actions.play(pick.item) } else { actions.togglePreview(pick.item) }
+            } label: {
+                Label(connected ? "Play" : (previewing ? "Stop" : "Preview"),
+                      systemImage: connected ? "play.fill" : (previewing ? "stop.fill" : "play.fill"))
+                    .labelStyle(.titleAndIcon)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            HeroStripDot()
+            Button(compact ? "Open" : (music.activeService.map { "Open in \($0.displayName)" } ?? "Open")) { actions.open(pick.item) }
+            HeroStripDot()
+            Button("Send") { actions.send(pick.item) }
+                .accessibilityLabel("Send to a friend")
+            HeroStripDot()
+            HeroMoreMenu { moreItems(pick) }
+        }
+    }
+
+    /// The less frequent things to do with a pick: the hero's ••• and, once it's scrolled away, the toolbar.
+    @ViewBuilder
+    private func moreItems(_ pick: Pick) -> some View {
+        Button { actions.mix(from: [pick.item]) } label: { Label("Make a Mix From This", systemImage: "dot.radiowaves.left.and.right") }
+        if music.isAnyConnected {
+            let saved = music.isSaved(pick.item) ?? false
+            Button { toggleSaved(pick.item, saved: saved) } label: {
+                Label(saved ? "Remove From Your Library" : "Save to Your Library", systemImage: saved ? "minus.circle" : "plus.circle")
+            }
+            .disabled(savingToLibrary)
+        }
+        if let url = music.shareURL(for: pick.item) {
+            ShareLink(item: url, subject: Text(pick.item.name), message: Text("\(pick.item.name) by \(pick.item.artistLine)")) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+        }
+        Button { router.addRequest = AddRequest(items: [pick.item]) } label: { Label("Credit Someone", systemImage: "person.badge.plus") }
+        Divider()
+        Button(role: .destructive) {
+            dismiss()
+            actions.delete([pick.id])
+        } label: { Label("Remove", systemImage: "trash") }
     }
 
     // MARK: Reactions + rating
@@ -293,27 +277,9 @@ struct PickDetailView: View {
         library.update(pick)
     }
 
-    // MARK: More
-
-    private func more(_ pick: Pick) -> some View {
-        FlowLayout(spacing: 0, lineSpacing: 0) {
-            Button { actions.send(pick.item) } label: { ActionLabel("Send to a friend", symbol: "paperplane") }
-            Button { actions.mix(from: [pick.item]) } label: { ActionLabel("Make a mix from this", symbol: "dot.radiowaves.left.and.right") }
-            if let url = music.shareURL(for: pick.item) {
-                ShareLink(item: url) { ActionLabel("Share", symbol: "square.and.arrow.up") }
-            }
-            Button(role: .destructive) {
-                dismiss()
-                actions.delete([pick.id])
-            } label: { ActionLabel("Remove", symbol: "trash") }
-                .buttonStyle(.inline(Theme.loved))
-        }
-        .buttonStyle(.inline)
-        .padding(.horizontal, -10)
-    }
-
     private func facts(_ pick: Pick) -> some View {
-        var parts = ["Added \(pick.addedAt.formatted(date: .abbreviated, time: .omitted))", pick.source.label]
+        var parts = [pick.item.releaseYear, pick.item.durationText].compactMap { $0 }.filter { !$0.isEmpty }
+        parts += ["Added \(pick.addedAt.formatted(date: .abbreviated, time: .omitted))", pick.source.label]
         if pick.playCount > 0 { parts.append("Played \(pick.playCount)×") }
         if let r = pick.reactedAt, pick.reaction != .unheard { parts.append("\(pick.reaction.shortLabel) \(When.ago(r))") }
         return Text(parts.joined(separator: " · "))

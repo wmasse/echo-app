@@ -147,26 +147,28 @@ struct FriendCard: View {
                         .foregroundStyle(Theme.inkTertiary)
                 }
                 if !latest.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(latest.prefix(5)) { p in
-                            ArtworkView(p.item, size: 46, radius: 8)
+                    // Their latest picks as a row of art; the dot says new or loved.
+                    let overflow = latest.count > 5
+                    HStack(spacing: 8) {
+                        ForEach(latest.prefix(overflow ? 4 : 5)) { p in
+                            ArtTileImage(item: p.item)
                                 .overlay(alignment: .topTrailing) {
-                                    if p.reaction == .unheard {
-                                        Circle().fill(friend.color).frame(width: 9, height: 9)
-                                            .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 1.5))
-                                            .offset(x: 3, y: -3)
-                                    }
+                                    if let dot = p.statusDotColor { StatusDot(color: dot, size: 8).padding(4) }
                                 }
+                                .frame(maxWidth: .infinity)
                         }
-                        if latest.count > 5 {
-                            Text("+\(latest.count - 5)")
-                                .font(Theme.Typography.caption)
+                        if overflow {
+                            Text("+\(latest.count - 4)")
+                                .font(Theme.Typography.meta.weight(.semibold))
                                 .foregroundStyle(Theme.inkSecondary)
-                                .frame(width: 46, height: 46)
-                                .background(Theme.hairline, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .frame(maxWidth: .infinity)
+                                .aspectRatio(1, contentMode: .fit)
+                                .background(Theme.hairline, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        } else {
+                            ForEach(0..<(5 - latest.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                         }
                     }
-                    .padding(.leading, 68)
+                    .frame(maxWidth: 420, alignment: .leading)
                 }
             }
             .padding(.vertical, Theme.Space.xxs)

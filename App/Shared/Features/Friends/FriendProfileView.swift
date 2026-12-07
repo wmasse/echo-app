@@ -19,6 +19,8 @@ struct FriendProfileView: View {
     @State private var syncing = false
     @State private var showSongPicker = false
     @State private var showInvite = false
+    @State private var heroVisible = true
+    @AppStorage(CollectionStyle.storageKey) private var collectionStyle: CollectionStyle = .grid
 
     var body: some View {
         Group {
@@ -43,34 +45,37 @@ struct FriendProfileView: View {
         let summary = echo.summarize(library.tasteProfile(for: friend.id), picks: theirPicks)
 
         return ScrollView {
-            VStack(alignment: .leading, spacing: 40) {
-                hero(friend, summary: summary)
-                statsRow(stats)
-                putYouOn(friend, picks: theirPicks)
-                youLoved(friend, picks: theirPicks)
-                listening(friend)
-                sentThem(friend)
-                inCommon(friend)
-                mixes(friend)
-                notes(friend)
+            VStack(alignment: .leading, spacing: 0) {
+                ProfileHero(friend: friend, summary: summary, picks: theirPicks, syncing: syncing,
+                            onSend: { showSongPicker = true },
+                            onSync: { Task { await syncPlaylist(friend) } })
+                VStack(alignment: .leading, spacing: 40) {
+                    identity(friend, summary: summary)
+                    statsRow(stats)
+                    putYouOn(friend, picks: theirPicks)
+                    youLoved(friend, picks: theirPicks)
+                    listening(friend)
+                    sentThem(friend)
+                    inCommon(friend)
+                    mixes(friend)
+                    notes(friend)
+                }
+                .padding(.top, Theme.Space.l)
+                .padding(.bottom, Theme.Space.xxxl)
+                .readableColumn()
             }
-            .padding(.top, Theme.Space.m)
-            .padding(.bottom, Theme.Space.xxxl)
-            .readableColumn()
         }
-        .background(AmbientBackground(friend.color, intensity: 0.42))
-        .navigationTitle(friend.name)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
+        .pageBackground()
+        .heroChrome(title: friend.name, heroVisible: $heroVisible)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button { router.addMusic(friendIDs: [friend.id]) } label: { Label("Add a Pick From \(friend.firstName)", systemImage: "plus") }
-                    Button { togglePin(friend) } label: { Label(friend.isPinned ? "Unpin" : "Pin", systemImage: friend.isPinned ? "pin.slash" : "pin") }
-                    Button { router.friendEdit = FriendEditRequest(friend: friend) } label: { Label("Edit", systemImage: "pencil") }
-                } label: {
-                    Label("More", systemImage: "ellipsis")
+            // The hero's ••• covers these while it's on screen.
+            if !heroVisible {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        ProfileMoreItems(friend: friend, syncing: syncing, onSync: { Task { await syncPlaylist(friend) } })
+                    } label: {
+                        Label("More", systemImage: "ellipsis")
+                    }
                 }
             }
         }
@@ -87,95 +92,31 @@ struct FriendProfileView: View {
         .pickDetailHost()
     }
 
-    // MARK: Hero
+    // MARK: Who they are
 
+    /// Below the hero, back on the ground: handle, service, how long, and their taste words.
     @ViewBuilder
-    private func hero(_ friend: Friend, summary: TasteSummary) -> some View {
-        let wide = sizeClass == .regular
+    private func identity(_ friend: Friend, summary: TasteSummary) -> some View {
         let tags = Array(NSOrderedSet(array: friend.tasteTags + summary.tags).compactMap { $0 as? String }.prefix(6))
-        let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Space.xl)) : AnyLayout(VStackLayout(alignment: .center, spacing: Theme.Space.m))
-
-        VStack(alignment: wide ? .leading : .center, spacing: Theme.Space.l) {
-            layout {
-                FriendAvatar(friend, size: wide ? 132 : 112, ring: true)
-                    .padding(6)
-                    .overlay(alignment: .bottomTrailing) {
-                        if library.activity(for: friend.id).first?.isLive() == true {
-                            LiveDot(size: 14)
-                                .padding(3)
-                                .background(Theme.ground, in: Circle())
-                                .offset(x: -8, y: -8)
-                        }
-                    }
-                VStack(alignment: wide ? .leading : .center, spacing: Theme.Space.xs) {
-                    HStack(spacing: 6) {
-                        Text(friend.name)
-                            .font(Theme.Typography.display)
-                            .foregroundStyle(Theme.ink)
-                        if friend.isPinned {
-                            Image(systemName: "pin.fill")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(Theme.inkTertiary)
-                                .accessibilityLabel("Pinned")
-                        }
-                    }
-                    .multilineTextAlignment(wide ? .leading : .center)
-                    Text(subline(friend))
-                        .font(Theme.Typography.meta)
-                        .foregroundStyle(Theme.inkSecondary)
-                    if !summary.headline.isEmpty {
-                        Text(summary.headline)
-                            .font(Theme.Typography.editorial)
-                            .foregroundStyle(Theme.ink)
-                            .multilineTextAlignment(wide ? .leading : .center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, Theme.Space.xxs)
-                    }
-                    if !tags.isEmpty {
-                        FlowLayout(spacing: 6, lineSpacing: 6) {
-                            ForEach(tags, id: \.self) { TagChip(text: $0) }
-                        }
-                        .fixedSize(horizontal: !wide, vertical: false)
-                        .frame(maxWidth: wide ? .infinity : nil, alignment: wide ? .leading : .center)
-                        .padding(.top, Theme.Space.xxs)
-                    }
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text(subline(friend))
+                .font(Theme.Typography.meta)
+                .foregroundStyle(Theme.inkSecondary)
+            if !tags.isEmpty {
+                FlowLayout(spacing: 6, lineSpacing: 6) {
+                    ForEach(tags, id: \.self) { TagChip(text: $0) }
                 }
-                .frame(maxWidth: wide ? .infinity : nil, alignment: .leading)
             }
-            .frame(maxWidth: .infinity)
-            headerActions(friend)
         }
     }
 
     private func subline(_ friend: Friend) -> String {
         var parts: [String] = []
+        if friend.isPinned { parts.append("Pinned") }
         if let handle = friend.remoteHandle { parts.append("@\(handle)") }
         if let s = friend.preferredService { parts.append("Listens on \(s.displayName)") }
         parts.append("Friend since \(When.monthYear(friend.createdAt))")
         return parts.joined(separator: " · ")
-    }
-
-    private func headerActions(_ friend: Friend) -> some View {
-        let wide = sizeClass == .regular
-        return FlowLayout(spacing: 0, lineSpacing: 0) {
-            Button { showSongPicker = true } label: { ActionLabel("Send a song", symbol: "paperplane") }
-            Button { router.mixRequest = MixRequest(purpose: .forFriend(friend.id)) } label: { ActionLabel("Mix for \(friend.firstName)", symbol: "gift") }
-            Button { router.mixRequest = MixRequest(purpose: .blend([friend.id])) } label: { ActionLabel("Blend", symbol: "circle.lefthalf.filled.righthalf.striped.horizontal") }
-            Button { router.mixRequest = MixRequest(purpose: .fromFriend(friend.id)) } label: { ActionLabel("\(friend.firstName) radio", symbol: "dot.radiowaves.left.and.right") }
-            Button { Task { await syncPlaylist(friend) } } label: {
-                if syncing {
-                    HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Syncing…") }
-                } else {
-                    ActionLabel(friend.playlistIDs.isEmpty ? "Playlist" : "Sync playlist", symbol: "arrow.triangle.2.circlepath")
-                }
-            }
-            .disabled(syncing)
-            .help(friend.playlistSyncedAt.map { "Last synced \(When.ago($0))" } ?? "Keep a “Put on by \(friend.firstName)” playlist")
-            Button { router.friendEdit = FriendEditRequest(friend: friend) } label: { ActionLabel("Edit", symbol: "pencil") }
-        }
-        .buttonStyle(.inline)
-        .frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
-        .padding(.horizontal, wide ? -10 : 0)
     }
 
     // MARK: Stats
@@ -214,19 +155,29 @@ struct FriendProfileView: View {
                         .buttonStyle(.inline)
                 }
             } else {
-                FilterChips(options: reactionOptions(picks), selection: $reactionFilter)
+                HStack(alignment: .center, spacing: Theme.Space.s) {
+                    FilterChips(options: reactionOptions(picks), selection: $reactionFilter)
+                    CollectionStyleToggle(style: $collectionStyle)
+                }
                 if filtered.isEmpty {
                     Text("None \(reactionFilter.map { $0 == .unheard ? "waiting" : "marked “\($0.shortLabel.lowercased())”" } ?? "") yet.")
                         .font(Theme.Typography.meta)
                         .foregroundStyle(Theme.inkSecondary)
                         .padding(.vertical, Theme.Space.xs)
                 } else {
-                    LazyVStack(spacing: Theme.Space.xs) {
-                        ForEach(isOpen ? filtered : Array(filtered.prefix(5))) { pick in
-                            PickRow(pick: pick, showFriends: pick.friendIDs.count > 1)
+                    // Three rows of art, or five rows of text, before "See all".
+                    let limit = collectionStyle == .grid ? 9 : 5
+                    let shown = isOpen ? filtered : Array(filtered.prefix(limit))
+                    if collectionStyle == .grid {
+                        PickGrid(picks: shown)
+                    } else {
+                        LazyVStack(spacing: Theme.Space.xs) {
+                            ForEach(shown) { pick in
+                                PickRow(pick: pick, showFriends: pick.friendIDs.count > 1)
+                            }
                         }
                     }
-                    if filtered.count > 5 { SeeAllToggle(total: filtered.count, expanded: binding("picks")) }
+                    if filtered.count > limit { SeeAllToggle(total: filtered.count, expanded: binding("picks")) }
                 }
             }
         }
@@ -275,7 +226,7 @@ struct FriendProfileView: View {
         PageSection("Listening", subtitle: friend.isLinked || !activity.isEmpty ? "What \(friend.firstName) has been playing" : nil) {
             if !friend.isLinked && activity.isEmpty {
                 TeachingEmptyState(symbol: "waveform", title: "See what \(friend.firstName) is playing",
-                                   message: "Invite them to Spotifriend. Once they accept, their listening shows up here and songs you send land right in their app.") {
+                                   message: "Invite them to Echo. Once they accept, their listening shows up here and songs you send land right in their app.") {
                     Button { showInvite = true } label: { ActionLabel("Invite \(friend.firstName)", symbol: "envelope") }
                         .buttonStyle(.inline)
                 }
@@ -496,13 +447,6 @@ struct FriendProfileView: View {
         Binding(get: { expanded.contains(key) }, set: { if $0 { expanded.insert(key) } else { expanded.remove(key) } })
     }
 
-    private func togglePin(_ friend: Friend) {
-        var f = friend
-        f.isPinned.toggle()
-        withAnimation(Theme.Motion.delight) { library.updateFriend(f) }
-        Haptics.tap()
-    }
-
     /// Keeps a "Put on by Maya" playlist on your service in step with their picks (minus the misses).
     private func syncPlaylist(_ friend: Friend) async {
         guard let service = music.activeService else {
@@ -524,7 +468,7 @@ struct FriendProfileView: View {
             let ref = try await music.savePlaylist(
                 existingID: friend.playlistIDs[service],
                 name: "Put on by \(friend.firstName)",
-                description: "Everything \(friend.name) put me on to. Kept in sync by Spotifriend.",
+                description: "Everything \(friend.name) put me on to. Kept in sync by Echo.",
                 items: items, on: service)
             library.setPlaylist(ref.id, service: ref.service, forFriend: friend.id)
             Haptics.success()
@@ -587,6 +531,94 @@ struct MixTile: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.artLarge, style: .continuous))
+    }
+}
+
+// MARK: - Hero
+
+/// The friend's latest pick (or what they're playing right now) full-bleed, their name over it,
+/// and the things you do with a friend on one glass strip.
+private struct ProfileHero: View {
+    let friend: Friend
+    let summary: TasteSummary
+    let picks: [Pick]
+    let syncing: Bool
+    var onSend: () -> Void
+    var onSync: () -> Void
+
+    @Environment(LibraryStore.self) private var library
+    @Environment(AppRouter.self) private var router
+    @Environment(\.openPick) private var openPick
+
+    var body: some View {
+        let live = library.activity(for: friend.id).first.flatMap { $0.isLive() ? $0 : nil }
+        let latest = picks.first
+        let eyebrow = live.map { "Listening now · \($0.item.name)" }
+            ?? latest.map { "Latest · \($0.item.name)" }
+            ?? "Friend since \(When.monthYear(friend.createdAt))"
+        let openLatest: (() -> Void)? = (live == nil ? latest : nil).map { p in { openPick?(p.id) } }
+
+        ArtHero(item: live?.item ?? latest?.item, fallback: friend.color, eyebrow: eyebrow, title: friend.name,
+                line: summary.headline, artLabel: latest.map { "Open \($0.item.name)" }, onArtTap: openLatest) {
+            HeroAvatar(friend: friend)
+                .overlay(alignment: .bottomTrailing) {
+                    if live != nil { LiveDot(size: 8).offset(x: 2, y: 2) }
+                }
+        } strip: {
+            ViewThatFits(in: .horizontal) {
+                strip(send: "Send a song", mix: "Make \(friend.firstName) a mix")
+                strip(send: "Send a song", mix: "Mix")
+                strip(send: "Send", mix: "Mix")
+            }
+        }
+    }
+
+    private func strip(send: String, mix: String) -> some View {
+        HeroStrip {
+            Button(send, action: onSend)
+                .accessibilityLabel("Send \(friend.firstName) a song")
+            HeroStripDot()
+            Button(mix) {
+                router.mixRequest = MixRequest(purpose: .forFriend(friend.id))
+            }
+            .accessibilityLabel("Make \(friend.firstName) a mix")
+            HeroStripDot()
+            Button("Blend") { router.mixRequest = MixRequest(purpose: .blend([friend.id])) }
+                .accessibilityLabel("Blend your taste with \(friend.firstName)")
+            HeroStripDot()
+            HeroMoreMenu {
+                ProfileMoreItems(friend: friend, syncing: syncing, onSync: onSync)
+            }
+        }
+    }
+}
+
+/// The less frequent things you do with a friend, shared by the hero's ••• and the toolbar menu.
+private struct ProfileMoreItems: View {
+    let friend: Friend
+    let syncing: Bool
+    var onSync: () -> Void
+
+    @Environment(LibraryStore.self) private var library
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        Button { router.mixRequest = MixRequest(purpose: .fromFriend(friend.id)) } label: {
+            Label("\(friend.firstName) Radio", systemImage: "dot.radiowaves.left.and.right")
+        }
+        Button(action: onSync) {
+            Label(syncing ? "Syncing…" : (friend.playlistIDs.isEmpty ? "Make a “Put on by \(friend.firstName)” Playlist" : "Sync Playlist"),
+                  systemImage: "arrow.triangle.2.circlepath")
+        }
+        .disabled(syncing)
+        Button { router.addMusic(friendIDs: [friend.id]) } label: { Label("Add a Pick From \(friend.firstName)", systemImage: "plus") }
+        Divider()
+        Button {
+            var f = friend; f.isPinned.toggle()
+            withAnimation(Theme.Motion.delight) { library.updateFriend(f) }
+            Haptics.tap()
+        } label: { Label(friend.isPinned ? "Unpin" : "Pin", systemImage: friend.isPinned ? "pin.slash" : "pin") }
+        Button { router.friendEdit = FriendEditRequest(friend: friend) } label: { Label("Edit", systemImage: "pencil") }
     }
 }
 

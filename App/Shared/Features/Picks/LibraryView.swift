@@ -14,6 +14,7 @@ struct LibraryView: View {
     @State private var sort: PickSort = .newest
     @State private var selection: Set<UUID> = []
     @State private var openPickID: UUID?
+    @AppStorage(CollectionStyle.storageKey) private var collectionStyle: CollectionStyle = .grid
     #if os(iOS)
     @State private var editMode: EditMode = .inactive
     private var isSelecting: Bool { editMode.isEditing }
@@ -29,16 +30,72 @@ struct LibraryView: View {
 
     var body: some View {
         let results = results
-        List(selection: $selection) {
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                filterBar
-                if !library.picks.isEmpty, !results.isEmpty {
-                    Text(countLine(results.count))
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.inkSecondary)
-                        .contentTransition(.numericText())
+        Group {
+            if collectionStyle == .grid { grid(results) } else { list(results) }
+        }
+        .pageBackground()
+        .navigationTitle("Library")
+        .searchable(text: $query, prompt: "Songs, artists, notes, friends")
+        .toolbar { toolbar }
+        #if os(iOS)
+        .environment(\.editMode, $editMode)
+        .onChange(of: editMode.isEditing) { _, editing in if !editing { selection = [] } }
+        #endif
+        .safeAreaInset(edge: .bottom) {
+            if isSelecting { bulkBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(Theme.Motion.smooth, value: isSelecting)
+        .navigationDestination(item: $openPickID) { PickDetailView(pickID: $0) }
+        .onKeyPress(.delete) {
+            guard !selection.isEmpty else { return .ignored }
+            actions.delete(selection); selection = []
+            return .handled
+        }
+    }
+
+    // MARK: Grid / list
+
+    /// Filters, then the count with the Grid · List toggle beside it.
+    private func header(_ results: [Pick]) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            filterBar
+            if !library.picks.isEmpty {
+                HStack {
+                    if !results.isEmpty {
+                        Text(countLine(results.count))
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.inkSecondary)
+                            .contentTransition(.numericText())
+                    }
+                    Spacer(minLength: Theme.Space.s)
+                    CollectionStyleToggle(style: $collectionStyle)
+                        .padding(.trailing, -10)
                 }
             }
+        }
+    }
+
+    private func grid(_ results: [Pick]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                header(results)
+                if library.picks.isEmpty {
+                    emptyLibrary
+                } else if results.isEmpty {
+                    noMatches
+                } else {
+                    PickGrid(picks: results, isSelecting: isSelecting, selection: $selection)
+                }
+            }
+            .padding(.horizontal, Theme.Space.page)
+            .padding(.bottom, Theme.Space.xxxl)
+        }
+        .environment(\.openPick, OpenPickAction { openPickID = $0 })
+    }
+
+    private func list(_ results: [Pick]) -> some View {
+        List(selection: $selection) {
+            header(results)
                 .listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.page, bottom: Theme.Space.xs, trailing: Theme.Space.page))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -83,24 +140,6 @@ struct LibraryView: View {
             selectionMenu(ids)
         } primaryAction: { ids in
             if ids.count == 1, let id = ids.first { openPickID = id }
-        }
-        .pageBackground()
-        .navigationTitle("Library")
-        .searchable(text: $query, prompt: "Songs, artists, notes, friends")
-        .toolbar { toolbar }
-        #if os(iOS)
-        .environment(\.editMode, $editMode)
-        .onChange(of: editMode.isEditing) { _, editing in if !editing { selection = [] } }
-        #endif
-        .safeAreaInset(edge: .bottom) {
-            if isSelecting { bulkBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
-        }
-        .animation(Theme.Motion.smooth, value: isSelecting)
-        .navigationDestination(item: $openPickID) { PickDetailView(pickID: $0) }
-        .onKeyPress(.delete) {
-            guard !selection.isEmpty else { return .ignored }
-            actions.delete(selection); selection = []
-            return .handled
         }
     }
 

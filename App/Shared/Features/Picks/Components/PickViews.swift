@@ -63,7 +63,7 @@ struct PickRowContent: View {
                 .foregroundStyle(Theme.inkTertiary)
             }
             Spacer(minLength: Theme.Space.xs)
-            ReactionMark(reaction: pick.reaction, newColor: friends.first?.color ?? Theme.accent)
+            ReactionMark(reaction: pick.reaction)
         }
         .padding(.vertical, Theme.Space.xxs)
         .frame(minHeight: 44)
@@ -110,16 +110,9 @@ struct PickTile: View {
         let friends = library.friends(pick.friendIDs)
         Button { openPick?(pick.id) } label: {
             VStack(alignment: .leading, spacing: 6) {
-                ArtworkView(pick.item, size: size)
+                ArtworkView(pick.item, size: size, radius: 12)
                     .overlay(alignment: .topTrailing) {
-                        if pick.reaction == .loved {
-                            Image(systemName: "heart.fill")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(.white)
-                                .padding(6)
-                                .background(Theme.loved, in: Circle())
-                                .padding(6)
-                        }
+                        if let dot = pick.statusDotColor { StatusDot(color: dot).padding(6) }
                     }
                 Text(pick.item.name)
                     .font(Theme.Typography.meta.weight(.semibold))
