@@ -443,7 +443,7 @@ struct FriendProfileView: View {
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: Theme.Space.m) {
-                        ForEach(list) { mix in MixTile(mix: mix) }
+                        ForEach(list) { mix in FriendMixTile(mix: mix) }
                     }
                 }
                 .scrollClipDisabled()
@@ -514,7 +514,7 @@ struct FriendProfileView: View {
 // MARK: - Mix tile
 
 /// A mix as a 2×2 art mosaic with its title in serif. Opens the mix.
-struct MixTile: View {
+private struct FriendMixTile: View {
     let mix: Mix
     var size: CGFloat = 140
 
