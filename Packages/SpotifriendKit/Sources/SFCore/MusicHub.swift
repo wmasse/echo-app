@@ -195,6 +195,18 @@ public final class MusicHub {
         return result
     }
 
+    /// Pauses whatever we're playing (service playback or preview).
+    public func pause() async {
+        await backend.pause()
+        if var np = nowPlaying { np.isPlaying = false; nowPlaying = np }
+    }
+
+    /// Resumes by replaying the current preview or now-playing item.
+    public func resume() async throws {
+        guard let item = previewing ?? nowPlaying?.item else { return }
+        try await play([item])
+    }
+
     public func stopPreview() async {
         previewing = nil
         await backend.pause()

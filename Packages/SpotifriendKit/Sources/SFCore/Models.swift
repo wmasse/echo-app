@@ -397,13 +397,17 @@ public struct Mix: Identifiable, Codable, Hashable, Sendable {
     public var playlistIDs: [MusicService: String]
     /// Blend-style compatibility between the people involved, 0–100, if computed.
     public var tasteMatch: Int?
+    /// For blends: "the song that brings you together".
+    public var bridgeSong: MusicItem?
     public var note: String
 
     public init(
         id: UUID = UUID(), title: String, purpose: MixPurpose = .seeds, seeds: [MusicItem] = [],
         tracks: [MixTrack] = [], settings: MixSettings = MixSettings(), createdAt: Date = Date(),
-        updatedAt: Date = Date(), playlistIDs: [MusicService: String] = [:], tasteMatch: Int? = nil, note: String = ""
+        updatedAt: Date = Date(), playlistIDs: [MusicService: String] = [:], tasteMatch: Int? = nil,
+        bridgeSong: MusicItem? = nil, note: String = ""
     ) {
+        self.bridgeSong = bridgeSong
         self.id = id; self.title = title; self.purpose = purpose; self.seeds = seeds; self.tracks = tracks
         self.settings = settings; self.createdAt = createdAt; self.updatedAt = updatedAt
         self.playlistIDs = playlistIDs; self.tasteMatch = tasteMatch; self.note = note

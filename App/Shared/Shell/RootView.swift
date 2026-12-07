@@ -42,6 +42,7 @@ func destinationView(_ d: Destination) -> some View {
     case .library: LibraryView()
     case .insights: InsightsView()
     case .settings: SettingsView()
+    case .pick(let id): PickDetailView(pickID: id)
     }
 }
 

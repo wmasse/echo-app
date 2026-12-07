@@ -120,6 +120,8 @@ public final class EchoCenter {
     }
 
     public func tasteMatch(_ a: TasteProfile, _ b: TasteProfile) -> TasteMatch { backend.tasteMatch(a, b) }
+    /// Warms the tag cache (call before `summarize` for richer headlines).
+    public func tags(forArtists artists: [String]) async -> [String: [String]] { await backend.tags(forArtists: artists) }
     public func summarize(_ profile: TasteProfile, picks: [Pick]) -> TasteSummary { backend.summarize(profile, picks: picks) }
 }
 

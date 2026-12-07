@@ -12,6 +12,7 @@ public enum Destination: Hashable, Sendable {
     case library         // Every pick, filterable
     case insights        // Who has the best taste, trends
     case settings
+    case pick(UUID)      // One pick's detail
 }
 
 public enum AddTab: String, CaseIterable, Identifiable, Sendable {
@@ -111,7 +112,7 @@ public final class AppRouter {
 
     public func open(_ destination: Destination) {
         switch destination {
-        case .friend, .mix:
+        case .friend, .mix, .pick:
             path.append(destination)
             self.destination = destination
         default:
@@ -142,6 +143,7 @@ public final class AppRouter {
         switch url.host {
         case "friend": if let id { open(.friend(id)); return true }
         case "mix": if let id { open(.mix(id)); return true }
+        case "pick": if let id { open(.pick(id)); return true }
         case "add": addMusic(); return true
         case "home": open(.home); return true
         case "mixes": open(.mixes); return true
