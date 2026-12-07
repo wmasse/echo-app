@@ -297,3 +297,23 @@ func everyKindRoundTrips(kind: ItemKind) throws {
     #expect(image != nil)
     #expect((image?.width ?? 0) > 200)
 }
+
+// MARK: - Spotify embed parsing (offline fixture shaped like open.spotify.com/embed/…)
+
+@Test func parsesSpotifyEmbedNextData() {
+    let json = #"{"props":{"pageProps":{"state":{"data":{"entity":{"type":"track","name":"Sympathy is a knife","id":"5c9tBmJKbTdn1vhzXHeAwW","artists":[{"name":"Charli xcx","uri":"spotify:artist:x"}],"releaseDate":{"isoString":"2024-06-07T00:00:00Z"},"duration":151125,"audioPreview":{"url":"https://p.scdn.co/mp3-preview/abc"},"visualIdentity":{"backgroundBase":{"alpha":255,"blue":0,"green":93,"red":50},"image":[{"url":"https://image-cdn-fa.spotifycdn.com/image/small","maxHeight":64,"maxWidth":64},{"url":"https://image-cdn-fa.spotifycdn.com/image/big","maxHeight":640,"maxWidth":640}]}}}}}}}"#
+    let html = "<html><script id=\"__NEXT_DATA__\" type=\"application/json\">\(json)</script></html>"
+    let item = PublicMusicResolver.parseSpotifyEmbed(html, kind: .track, id: "5c9tBmJKbTdn1vhzXHeAwW")
+    #expect(item?.name == "Sympathy is a knife")
+    #expect(item?.artistNames == ["Charli xcx"])
+    #expect(item?.artworkURL?.lastPathComponent == "big")
+    #expect(item?.previewURL?.absoluteString == "https://p.scdn.co/mp3-preview/abc")
+    #expect(item?.durationMs == 151_125 && item?.releaseYear == "2024")
+    #expect(item?.artworkColorHex == "#325D00")
+    #expect(item?.spotifyID == "5c9tBmJKbTdn1vhzXHeAwW")
+
+    let album = #"{"props":{"pageProps":{"state":{"data":{"entity":{"type":"album","name":"Human After All","subtitle":"Daft Punk"}}}}}}"#
+    let a = PublicMusicResolver.parseSpotifyEmbed("<script id=\"__NEXT_DATA__\" type=\"application/json\">\(album)</script>", kind: .album, id: "1A2GTWGtFfWp7KSQTwWOyo")
+    #expect(a?.kind == .album && a?.artistNames == ["Daft Punk"])
+    #expect(PublicMusicResolver.parseSpotifyEmbed("<html>nothing</html>", kind: .track, id: "x") == nil)
+}

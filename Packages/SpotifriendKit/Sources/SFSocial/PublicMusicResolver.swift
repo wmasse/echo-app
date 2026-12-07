@@ -69,6 +69,55 @@ public struct PublicMusicResolver: Sendable {
     struct OEmbed: Decodable { var title: String?; var thumbnail_url: String? }
 
     func spotifyItem(kind: ItemKind, id: String) async -> MusicItem? {
+        // Best source: the embed page's __NEXT_DATA__ (name, artists, art, duration, 30 s preview, colour).
+        if let html = await get(URL(string: "https://open.spotify.com/embed/\(kind.rawValue)/\(id)")!, accept: "text/html")
+            .flatMap({ String(data: $0, encoding: .utf8) }),
+           var item = Self.parseSpotifyEmbed(html, kind: kind, id: id) {
+            if kind == .track || kind == .album, !item.artistNames.isEmpty, let apple = await searchApple(item) {
+                let keep = (item.artworkURL, item.previewURL, item.artworkColorHex)
+                item.merge(apple)
+                item.artworkURL = keep.0 ?? apple.artworkURL
+                item.previewURL = keep.1 ?? apple.previewURL
+                item.artworkColorHex = keep.2
+            }
+            return item
+        }
+        return await spotifyItemFromPage(kind: kind, id: id)
+    }
+
+    /// Reads `open.spotify.com/embed/<kind>/<id>`'s `__NEXT_DATA__` JSON. Tolerant: any missing field is nil.
+    static func parseSpotifyEmbed(_ html: String, kind: ItemKind, id: String) -> MusicItem? {
+        guard let start = html.range(of: #"<script id="__NEXT_DATA__" type="application/json">"#),
+              let end = html.range(of: "</script>", range: start.upperBound..<html.endIndex),
+              let root = try? JSONSerialization.jsonObject(with: Data(html[start.upperBound..<end.lowerBound].utf8)) as? [String: Any],
+              let props = root["props"] as? [String: Any], let pageProps = props["pageProps"] as? [String: Any],
+              let state = pageProps["state"] as? [String: Any], let data = state["data"] as? [String: Any],
+              let entity = data["entity"] as? [String: Any],
+              let name = (entity["name"] as? String) ?? (entity["title"] as? String), !name.isEmpty else { return nil }
+        var artists = ((entity["artists"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }
+        if artists.isEmpty, kind != .artist, let subtitle = entity["subtitle"] as? String, !subtitle.isEmpty {
+            artists = subtitle.components(separatedBy: ", ")
+        }
+        let visual = entity["visualIdentity"] as? [String: Any]
+        let images = (visual?["image"] as? [[String: Any]]) ?? []
+        let biggest = images.max { (($0["maxWidth"] as? Int) ?? 0) < (($1["maxWidth"] as? Int) ?? 0) }?["url"] as? String
+        let cover = ((entity["coverArt"] as? [String: Any])?["sources"] as? [[String: Any]])?.first?["url"] as? String
+        let preview = (entity["audioPreview"] as? [String: Any])?["url"] as? String
+        let year = ((entity["releaseDate"] as? [String: Any])?["isoString"] as? String).map { String($0.prefix(4)) }
+        var color: String?
+        if let bg = visual?["backgroundBase"] as? [String: Any],
+           let r = bg["red"] as? Int, let g = bg["green"] as? Int, let b = bg["blue"] as? Int {
+            color = String(format: "#%02X%02X%02X", r, g, b)
+        }
+        return MusicItem(
+            kind: kind, name: name, artistNames: artists,
+            artworkURL: (biggest ?? cover).flatMap(URL.init(string:)),
+            durationMs: entity["duration"] as? Int, releaseYear: year, spotifyID: id,
+            previewURL: preview.flatMap(URL.init(string:)), artworkColorHex: color)
+    }
+
+    /// Fallback when the embed page changes: oEmbed for title + art, the public page's og: tags for artists.
+    func spotifyItemFromPage(kind: ItemKind, id: String) async -> MusicItem? {
         let page = URL(string: "https://open.spotify.com/\(kind.rawValue)/\(id)")!
         async let embed = oEmbed(page)
         async let meta = pageMeta(page)
