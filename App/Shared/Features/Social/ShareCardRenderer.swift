@@ -93,17 +93,17 @@ private struct ShareCardView: View {
     var body: some View {
         ZStack {
             Color(hex: 0x0C0C0E)
-            LinearGradient(colors: [wash.opacity(0.75), wash.opacity(0.25), .clear],
-                           startPoint: .top, endPoint: .bottom)
-                .blur(radius: 6 * u)
-            Group {
-                switch content {
-                case let .pick(item, eyebrow, note, name, color): pick(item, eyebrow, note, name, color)
-                case let .mix(title, by, items, note): mix(title, by, items, note)
-                case let .taste(name, headline, tags, items, stats, color): taste(name, headline, tags, items, stats, color)
-                }
+            switch content {
+            case let .pick(item, eyebrow, note, name, color):
+                pick(item, eyebrow, note, name, color)
+            case let .mix(title, by, items, note):
+                mix(title, by, items, note)
+            case let .taste(name, headline, tags, items, stats, color):
+                LinearGradient(colors: [wash.opacity(0.75), wash.opacity(0.25), .clear], startPoint: .top, endPoint: .bottom)
+                    .blur(radius: 6 * u)
+                taste(name, headline, tags, items, stats, color)
+                    .padding(isStory ? 8 * u : 6 * u)
             }
-            .padding(isStory ? 8 * u : 6 * u)
         }
         .foregroundStyle(Color(hex: 0xF4F2EE))
     }
@@ -144,128 +144,109 @@ private struct ShareCardView: View {
         HStack(spacing: 1.6 * u) {
             ZStack {
                 ForEach(0..<3) { i in
-                    Circle().strokeBorder(Theme.friendColor(1).opacity(1 - Double(i) * 0.3), lineWidth: 0.35 * u)
+                    Circle().strokeBorder(.white.opacity(1 - Double(i) * 0.3), lineWidth: 0.35 * u)
                         .frame(width: CGFloat(2 + i * 2) * u, height: CGFloat(2 + i * 2) * u)
                 }
             }
             .frame(width: 6 * u, height: 6 * u)
-            Text("Echo").font(.system(size: 3.4 * u, weight: .semibold))
+            Text("via Echo").font(.system(size: 3.4 * u, weight: .semibold))
         }
         .foregroundStyle(.white.opacity(0.85))
     }
 
-    // MARK: Pick
-
-    @ViewBuilder
-    private func pick(_ item: MusicItem, _ eyebrowText: String, _ note: String?, _ name: String, _ color: Int) -> some View {
-        if isStory {
-            VStack(alignment: .leading, spacing: 0) {
-                eyebrow(eyebrowText)
-                Spacer(minLength: 6 * u)
-                artwork(item, size: 84 * u).frame(maxWidth: .infinity)
-                Spacer(minLength: 7 * u)
-                Text(item.name).font(.system(size: 8 * u, weight: .bold)).lineLimit(2).minimumScaleFactor(0.6)
-                Text(item.subtitle).font(.system(size: 4.2 * u)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).padding(.top, 1.5 * u)
-                if let note, !note.isEmpty {
-                    Text("“\(note)”").font(.system(size: 5 * u, design: .serif).italic())
-                        .lineLimit(4).padding(.top, 5 * u)
-                    personLine(name, color).padding(.top, 2.5 * u)
-                }
-                Spacer(minLength: 6 * u)
-                mark
-            }
-        } else {
-            HStack(spacing: 7 * u) {
-                artwork(item, size: 82 * u)
-                VStack(alignment: .leading, spacing: 2 * u) {
-                    eyebrow(eyebrowText)
-                    Text(item.name).font(.system(size: 9 * u, weight: .bold)).lineLimit(2).minimumScaleFactor(0.6)
-                    Text(item.subtitle).font(.system(size: 4.6 * u)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
-                    if let note, !note.isEmpty {
-                        Text("“\(note)”").font(.system(size: 5 * u, design: .serif).italic()).lineLimit(2).padding(.top, 2 * u)
+    /// Full-bleed art for the art-forward cards: the sharp cover (or a 2×2 mosaic), plus a blurred copy
+    /// filling whatever the cover doesn't, so the whole card takes the art's colour.
+    private func bleed(_ items: [MusicItem], side: CGFloat) -> some View {
+        ZStack {
+            if let first = items.first { fill(first).blur(radius: 18 * u).opacity(0.85) }
+            Group {
+                if items.count >= 4 {
+                    Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                        GridRow { fill(items[0]).frame(width: side / 2, height: side / 2); fill(items[1]).frame(width: side / 2, height: side / 2) }
+                        GridRow { fill(items[2]).frame(width: side / 2, height: side / 2); fill(items[3]).frame(width: side / 2, height: side / 2) }
                     }
-                    Spacer(minLength: 0)
-                    mark
+                } else if let first = items.first {
+                    fill(first)
                 }
-                Spacer(minLength: 0)
+            }
+            .frame(width: side, height: side)
+            // Melt the cover's far edge into the blurred backdrop, so there's no seam where it ends.
+            .mask(LinearGradient(stops: [.init(color: .white, location: 0.72), .init(color: .clear, location: 1)],
+                                 startPoint: isStory ? .top : .leading, endPoint: isStory ? .bottom : .trailing))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isStory ? .top : .leading)
+        }
+        .clipped()
+    }
+
+    private func fill(_ item: MusicItem) -> some View {
+        Color.clear.overlay {
+            ZStack {
+                item.tint
+                if let url = item.artworkURL, let cg = art[url] {
+                    Image(decorative: cg, scale: 1).resizable().scaledToFill()
+                } else {
+                    Image(systemName: item.kind.symbol).font(.system(size: 14 * u)).foregroundStyle(.white.opacity(0.4))
+                }
+            }
+        }
+        .clipped()
+    }
+
+    /// The scrim the white type sits on.
+    private var scrim: some View {
+        Group {
+            if isStory {
+                LinearGradient(stops: [.init(color: .clear, location: 0.22), .init(color: .black.opacity(0.55), location: 0.42),
+                                       .init(color: .black.opacity(0.88), location: 0.6), .init(color: .black.opacity(0.95), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            } else {
+                LinearGradient(stops: [.init(color: .clear, location: 0.2), .init(color: .black.opacity(0.7), location: 0.47),
+                                       .init(color: .black.opacity(0.9), location: 0.58), .init(color: .black.opacity(0.95), location: 1)],
+                               startPoint: .leading, endPoint: .trailing)
             }
         }
     }
 
-    private func personLine(_ name: String, _ color: Int) -> some View {
-        HStack(spacing: 2 * u) {
-            Circle().fill(Theme.friendColor(color)).frame(width: 3 * u, height: 3 * u)
-            Text(name).font(.system(size: 3.8 * u, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+    /// Art-forward card: art bleeds, a scrim, white heavy title and serif note over it.
+    private func artCard(_ items: [MusicItem], eyebrow eyebrowText: String, title: String, subtitle: String,
+                         note: String?, serifTitle: Bool) -> some View {
+        let side = isStory ? format.size.width : format.size.height
+        return ZStack(alignment: isStory ? .bottomLeading : .trailing) {
+            bleed(items, side: side)
+            scrim
+            VStack(alignment: .leading, spacing: 0) {
+                eyebrow(eyebrowText)
+                Text(title)
+                    .font(.system(size: (isStory ? 11 : 8.5) * u, weight: serifTitle ? .bold : .heavy, design: serifTitle ? .serif : .default))
+                    .tracking(serifTitle ? 0 : -0.25 * u)
+                    .lineLimit(isStory ? 3 : 2).minimumScaleFactor(0.5)
+                    .padding(.top, 2 * u)
+                Text(subtitle).font(.system(size: (isStory ? 4.4 : 4.2) * u)).foregroundStyle(.white.opacity(0.75))
+                    .lineLimit(1).padding(.top, 1.5 * u)
+                if let note, !note.isEmpty {
+                    Text("“\(note)”").font(.system(size: (isStory ? 5.6 : 4.6) * u, design: .serif).italic())
+                        .lineLimit(isStory ? 4 : 2).padding(.top, (isStory ? 5 : 3) * u)
+                }
+                mark.padding(.top, (isStory ? 9 : 5) * u)
+            }
+            .shadow(color: .black.opacity(0.3), radius: 2 * u, y: 0.5 * u)
+            .frame(width: isStory ? nil : format.size.width - side * 0.9, alignment: .leading)
+            .padding(isStory ? 8 * u : 6 * u)
         }
+    }
+
+    // MARK: Pick
+
+    private func pick(_ item: MusicItem, _ eyebrowText: String, _ note: String?, _ name: String, _ color: Int) -> some View {
+        artCard([item], eyebrow: eyebrowText, title: item.name, subtitle: item.subtitle, note: note, serifTitle: false)
     }
 
     // MARK: Mix
 
-    private func mosaic(_ items: [MusicItem], size: CGFloat) -> some View {
-        let tiles = Array(items.prefix(4))
-        let half = size / 2
-        return Group {
-            if tiles.count >= 4 {
-                VStack(spacing: 0) {
-                    HStack(spacing: 0) { tile(tiles[0], half); tile(tiles[1], half) }
-                    HStack(spacing: 0) { tile(tiles[2], half); tile(tiles[3], half) }
-                }
-                .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.06, style: .continuous))
-                .background(RoundedRectangle(cornerRadius: size * 0.06, style: .continuous).fill(tiles[0].tint).blur(radius: size * 0.12).opacity(0.6))
-            } else if let first = tiles.first {
-                artwork(first, size: size)
-            } else {
-                RoundedRectangle(cornerRadius: size * 0.06, style: .continuous).fill(Theme.accent.opacity(0.4)).frame(width: size, height: size)
-            }
-        }
-    }
-
-    private func tile(_ item: MusicItem, _ size: CGFloat) -> some View {
-        ZStack {
-            item.tint.opacity(0.5)
-            if let url = item.artworkURL, let cg = art[url] { Image(decorative: cg, scale: 1).resizable().scaledToFill() }
-        }
-        .frame(width: size, height: size).clipped()
-    }
-
-    @ViewBuilder
     private func mix(_ title: String, _ by: String, _ items: [MusicItem], _ note: String?) -> some View {
-        let caption = "\(items.count) songs · a mix by \(by)"
-        if isStory {
-            VStack(alignment: .leading, spacing: 0) {
-                eyebrow("A mix for you")
-                Spacer(minLength: 6 * u)
-                mosaic(items, size: 84 * u).frame(maxWidth: .infinity)
-                Spacer(minLength: 7 * u)
-                Text(title).font(.system(size: 8.5 * u, weight: .semibold, design: .serif)).lineLimit(2).minimumScaleFactor(0.6)
-                Text(caption).font(.system(size: 4 * u)).foregroundStyle(.white.opacity(0.7)).padding(.top, 1.5 * u)
-                VStack(alignment: .leading, spacing: 1.2 * u) {
-                    ForEach(Array(items.prefix(5).enumerated()), id: \.offset) { i, item in
-                        Text("\(i + 1)  \(item.name) — \(item.primaryArtist)").font(.system(size: 3.6 * u)).lineLimit(1)
-                            .foregroundStyle(.white.opacity(0.8))
-                    }
-                }
-                .padding(.top, 5 * u)
-                Spacer(minLength: 6 * u)
-                mark
-            }
-        } else {
-            HStack(spacing: 7 * u) {
-                mosaic(items, size: 82 * u)
-                VStack(alignment: .leading, spacing: 2 * u) {
-                    eyebrow("A mix for you")
-                    Text(title).font(.system(size: 9 * u, weight: .semibold, design: .serif)).lineLimit(2).minimumScaleFactor(0.6)
-                    Text(caption).font(.system(size: 4.6 * u)).foregroundStyle(.white.opacity(0.7))
-                    if let note, !note.isEmpty {
-                        Text("“\(note)”").font(.system(size: 5 * u, design: .serif).italic()).lineLimit(2).padding(.top, 2 * u)
-                    }
-                    Spacer(minLength: 0)
-                    mark
-                }
-                Spacer(minLength: 0)
-            }
-        }
+        artCard(Array(items.prefix(4)), eyebrow: "A mix from \(by)", title: title,
+                subtitle: "\(items.count) songs · \(items.prefix(3).map(\.primaryArtist).formatted(.list(type: .and)))",
+                note: note, serifTitle: true)
     }
 
     // MARK: Taste

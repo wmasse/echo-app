@@ -52,55 +52,48 @@ private struct IncomingPickView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                SheetHeader(eyebrow: "\(pick.fromName) put you on to", close: done)
-                VStack(spacing: Theme.Space.l) {
-                    ArtworkView(item, size: 240, glow: true)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, Theme.Space.s)
-                    VStack(spacing: 6) {
-                        Text(item.name).font(Theme.Typography.display).multilineTextAlignment(.center)
-                            .foregroundStyle(Theme.ink).lineLimit(3).minimumScaleFactor(0.7)
-                        Text(item.subtitle).font(Theme.Typography.meta).foregroundStyle(Theme.inkSecondary)
-                            .multilineTextAlignment(.center)
+            VStack(alignment: .leading, spacing: 0) {
+                ShareHero(art: .item(item), eyebrow: "\(pick.fromName) put you on to", title: item.name,
+                          subtitle: item.subtitle, note: pick.note, close: done) {
+                    ShareHeroAvatar(friend: senderFriend)
+                } strip: {
+                    ShareHeroStrip {
+                        Button(action: accept) {
+                            Label(existing == nil ? "Add to Up Next" : "Credit \(creditName)", systemImage: "plus")
+                        }
+                        .keyboardShortcut(.defaultAction)
+                        ShareHeroDot()
+                        Button { Task { await play() } } label: {
+                            Label(item.previewURL != nil && !music.isAnyConnected ? "Preview" : "Play", systemImage: "play.fill")
+                        }
                     }
-                    Button { Task { await play() } } label: {
-                        Label(item.previewURL != nil && !music.isAnyConnected ? "Play preview" : "Play", systemImage: "play.fill")
-                    }
-                    .buttonStyle(.inline)
-                }
-                .frame(maxWidth: .infinity)
-
-                if let note = pick.note, !note.isEmpty {
-                    Text("“\(note)”").font(Theme.Typography.quote).font(.title3)
-                        .foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                 }
 
-                SenderPicker(name: pick.fromName, handle: pick.fromHandle, emoji: pick.fromEmoji, choice: $sender)
-
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Button(action: accept) {
-                        Label(existing == nil ? "Add to Up Next" : "Credit \(creditName) too", systemImage: "plus.circle.fill")
-                    }
-                    .buttonStyle(.inline(Theme.accent, prominent: true))
-                    .keyboardShortcut(.defaultAction)
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                    SenderPicker(name: pick.fromName, handle: pick.fromHandle, emoji: pick.fromEmoji, choice: $sender)
                     if existing != nil {
                         Text("It's already in your library — we'll add \(creditName) to who put you on.")
-                            .font(Theme.Typography.caption).foregroundStyle(Theme.inkSecondary)
+                            .font(Theme.Typography.meta).foregroundStyle(Theme.inkSecondary)
                     }
                     Text("Sent \(pick.sentAt.formatted(.relative(presentation: .named)))")
                         .font(Theme.Typography.caption).foregroundStyle(Theme.inkTertiary)
                 }
+                .padding(.horizontal, Theme.Space.page)
+                .padding(.vertical, Theme.Space.xl)
             }
-            .padding(.horizontal, Theme.Space.page)
-            .padding(.bottom, Theme.Space.xxl)
         }
-        .background(AmbientBackground(item.tint, intensity: 0.4))
+        .ignoresSafeArea(edges: .top)
+        .pageBackground()
         .task {
             if !ready { sender = .initial(name: pick.fromName, handle: pick.fromHandle, in: library); ready = true }
             let enriched = await music.enrich(item)
             withAnimation(Theme.Motion.smooth) { item.merge(enriched) }
         }
+    }
+
+    private var senderFriend: Friend {
+        if case .existing(let id) = sender.kind, let f = library.friend(id) { return f }
+        return Friend(name: pick.fromName, emoji: pick.fromEmoji ?? "", colorIndex: (library.friends.count * 5) % 12)
     }
 
     private var creditName: String {
@@ -259,24 +252,17 @@ private struct IncomingMixView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                SheetHeader(eyebrow: "A mix from \(mix.fromName)", close: done)
-                HStack(alignment: .bottom, spacing: Theme.Space.m) {
-                    mosaic
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(mix.title).font(Theme.Typography.editorial).foregroundStyle(Theme.ink).lineLimit(3)
-                        Text("\(items.count) songs").font(Theme.Typography.meta).foregroundStyle(Theme.inkSecondary)
+                ShareHero(art: .mosaic(items), eyebrow: "A mix from \(mix.fromName)", title: mix.title,
+                          subtitle: "\(items.count) songs", note: mix.note, close: done) {
+                    ShareHeroStrip {
+                        Button(action: save) { Label("Save mix", systemImage: "square.and.arrow.down") }
+                            .keyboardShortcut(.defaultAction)
+                        ShareHeroDot()
                         Button { Task { await play() } } label: { Label("Play", systemImage: "play.fill") }
-                            .buttonStyle(.inline)
-                            .padding(.leading, -10)
                     }
                 }
-                if let note = mix.note, !note.isEmpty {
-                    Text("“\(note)”").font(Theme.Typography.quote).foregroundStyle(Theme.ink)
-                }
+                .padding(.horizontal, -Theme.Space.page)
                 SenderPicker(name: mix.fromName, handle: mix.fromHandle, emoji: nil, choice: $sender)
-                Button(action: save) { Label("Save mix", systemImage: "square.and.arrow.down") }
-                    .buttonStyle(.inline(Theme.accent, prominent: true))
-                    .keyboardShortcut(.defaultAction)
 
                 LazyVStack(alignment: .leading, spacing: Theme.Space.s) {
                     ForEach(Array(items.enumerated()), id: \.offset) { i, item in
@@ -296,7 +282,8 @@ private struct IncomingMixView: View {
             .padding(.horizontal, Theme.Space.page)
             .padding(.bottom, Theme.Space.xxl)
         }
-        .background(AmbientBackground(items.first?.tint ?? Theme.accent, intensity: 0.35))
+        .ignoresSafeArea(edges: .top)
+        .pageBackground()
         .task {
             if !ready { sender = .initial(name: mix.fromName, handle: mix.fromHandle, in: library); ready = true }
             // Artwork isn't in the link; fetch the first screenful, then the rest.
@@ -304,21 +291,6 @@ private struct IncomingMixView: View {
                 let e = await music.enrich(items[i])
                 guard !Task.isCancelled else { return }
                 items[i].merge(e)
-            }
-        }
-    }
-
-    private var mosaic: some View {
-        let tiles = Array(items.prefix(4))
-        return Group {
-            if tiles.count == 4 {
-                Grid(horizontalSpacing: 0, verticalSpacing: 0) {
-                    GridRow { ArtworkView(tiles[0], size: 64, radius: 0); ArtworkView(tiles[1], size: 64, radius: 0) }
-                    GridRow { ArtworkView(tiles[2], size: 64, radius: 0); ArtworkView(tiles[3], size: 64, radius: 0) }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.artLarge, style: .continuous))
-            } else if let first = tiles.first {
-                ArtworkView(first, size: 128, glow: true)
             }
         }
     }
