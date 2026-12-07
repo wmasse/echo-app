@@ -1,101 +1,203 @@
 import SwiftUI
+import CoreSpotlight
 import SFCore
 import SFDesign
 
-/// The app's frame: tabs on iPhone, sidebar on Mac/iPad. Owned by the shell session.
+/// The app's frame: tabs on iPhone, sidebar on Mac/iPad, plus everything that floats over a
+/// page — sheets, toasts, alerts, incoming shares, onboarding — and every way into the app
+/// (URLs, Handoff, Spotlight). Owned by the shell session.
 struct RootView: View {
     @Environment(AppRouter.self) private var router
     @Environment(LibraryStore.self) private var library
     @Environment(SocialCenter.self) private var social
+    @Environment(MusicHub.self) private var music
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var shell = ShellModel()
+    /// The incoming share whose sheet is up (so dismissing it never drops the next one).
+    @State private var displayedShare: IncomingShare?
 
     var body: some View {
         @Bindable var router = router
+        @Bindable var shell = shell
         content
             .tint(Theme.accent)
+            .overlay { ToastOverlay() }
+            // Feature sheets (owned by the feature sessions).
             .sheet(item: $router.addRequest) { AddMusicSheet(request: $0) }
             .sheet(item: $router.friendEdit) { FriendEditorSheet(request: $0) }
             .sheet(item: $router.sendRequest) { SendSheet(request: $0) }
             .sheet(item: $router.mixRequest) { MixStudioSheet(request: $0) }
-            .alert(item: $router.alert) { Alert(title: Text($0.title), message: Text($0.message)) }
-            .onOpenURL { url in
-                if !router.handleDeepLink(url) { social.handle(url) }
+            .sheet(isPresented: $router.showConnect) { ConnectSheet() }
+            .sheet(isPresented: $shell.showInvite) { InviteSheet() }
+            #if os(iOS)
+            .sheet(isPresented: $shell.showSettings) { SettingsSheet() }
+            #endif
+            // TODO(merge): replace with `.incomingShares()` from Features/Social and delete this sheet,
+            // `incomingShare`, `displayedShare`, `shareDismissed` and `IdentifiedShare` (or shares show twice).
+            .sheet(item: incomingShare, onDismiss: shareDismissed) { item in
+                IncomingShareSheet(share: item.share).onAppear { displayedShare = item.share }
+            }
+            .alert(router.alert?.title ?? "", isPresented: alertShown, presenting: router.alert) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { Text($0.message) }
+            .onboarding(isPresented: !library.profile.onboardingCompleted)
+            .environment(shell)
+            .environment(\.presentInvite, InviteAction { shell.showInvite = true })
+            .onOpenURL { open($0) }
+            .onContinueUserActivity(ShellActivity.friend, perform: continueActivity)
+            .onContinueUserActivity(ShellActivity.mix, perform: continueActivity)
+            .onContinueUserActivity(ShellActivity.page, perform: continueActivity)
+            .onContinueUserActivity(CSSearchableItemActionType, perform: continueSpotlight)
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { a in if let url = a.webpageURL { open(url) } }
+            .userActivity(ShellActivity.type(for: router.currentPage), isActive: handoffEligible, handoff)
+            .onChange(of: scenePhase) { _, phase in
+                // Widgets and Shortcuts may have changed the library file while we were away.
+                if phase == .active { library.load() }
+            }
+            .onChange(of: library.loadError) { _, message in
+                if let message { router.alert = AlertMessage(title: "Your library", message: message) }
             }
     }
 
     @ViewBuilder private var content: some View {
         #if os(iOS)
-        PhoneTabs()
+        AdaptiveShell()
         #else
-        MacSplit()
+        SplitShell()
         #endif
     }
+
+    // MARK: Routing
+
+    private func open(_ url: URL) {
+        if url.scheme == "spotifriend", url.host == "spotify-callback" { return } // handled by the auth session
+        if router.handleDeepLink(url) { return }
+        if shell.handleExtraLink(url, router: router) { return }
+        if social.handle(url) { return }
+        if url.scheme == "spotifriend" { return }
+        // A plain music link (e.g. dragged onto the Dock icon, or "Open in Echo").
+        Task {
+            if let items = try? await music.items(fromLinksIn: url.absoluteString), !items.isEmpty {
+                router.addMusic(items: items)
+            }
+        }
+    }
+
+    private func continueActivity(_ activity: NSUserActivity) {
+        if let token = activity.userInfo?[ShellActivity.tokenKey] as? String { router.open(token: token) }
+    }
+
+    private func continueSpotlight(_ activity: NSUserActivity) {
+        guard let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+        router.open(token: id) // "friend/<uuid>" or "pick/<uuid>"
+    }
+
+    // MARK: Handoff
+
+    private var handoffEligible: Bool {
+        switch router.currentPage {
+        case .friend(let id): library.friend(id) != nil
+        case .mix(let id): library.mix(id) != nil
+        case .settings: false
+        default: true
+        }
+    }
+
+    private func handoff(_ activity: NSUserActivity) {
+        let page = router.currentPage
+        activity.userInfo = [ShellActivity.tokenKey: page.token]
+        activity.isEligibleForHandoff = true
+        activity.isEligibleForSearch = false
+        switch page {
+        case .friend(let id): activity.title = library.friend(id).map { "\($0.name) on Echo" }
+        case .mix(let id): activity.title = library.mix(id)?.title
+        default: activity.title = page.title
+        }
+        activity.targetContentIdentifier = page.token
+    }
+
+    // MARK: Bindings
+
+    private var alertShown: Binding<Bool> {
+        Binding(get: { router.alert != nil }, set: { if !$0 { router.alert = nil } })
+    }
+
+    private var incomingShare: Binding<IdentifiedShare?> {
+        Binding(
+            get: { library.profile.onboardingCompleted ? social.pending.first.map(IdentifiedShare.init) : nil },
+            set: { new in
+                // Swiped away: forget the share that was showing — only that one, and only if the
+                // sheet didn't already accept/dismiss it (then the next pending share comes up).
+                if new == nil, let shown = displayedShare, social.pending.contains(shown) { social.dismiss(shown) }
+            }
+        )
+    }
+
+    private func shareDismissed() { displayedShare = nil }
 }
 
-@ViewBuilder
-func destinationView(_ d: Destination) -> some View {
-    switch d {
-    case .home: HomeView()
-    case .friends: FriendsHomeView()
-    case .friend(let id): FriendProfileView(friendID: id)
-    case .mixes: MixesHomeView()
-    case .mix(let id): MixDetailView(mixID: id)
-    case .library: LibraryView()
-    case .insights: InsightsView()
-    case .settings: SettingsView()
-    case .pick(let id): PickDetailView(pickID: id)
-    }
+/// `IncomingShare` isn't Identifiable; give the sheet a stable identity per share.
+struct IdentifiedShare: Identifiable {
+    let share: IncomingShare
+    var id: Int { share.hashValue }
 }
 
 #if os(iOS)
-struct PhoneTabs: View {
-    @Environment(AppRouter.self) private var router
-    @State private var tab: Destination = .home
-
+/// Tabs in compact width (iPhone, iPad slide-over), the sidebar when there's room (iPad).
+private struct AdaptiveShell: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
     var body: some View {
-        @Bindable var router = router
-        TabView(selection: $tab) {
-            Tab("Home", systemImage: "house", value: Destination.home) { stack(.home) }
-            Tab("Friends", systemImage: "person.2", value: Destination.friends) { stack(.friends) }
-            Tab("Mixes", systemImage: "dot.radiowaves.left.and.right", value: Destination.mixes) { stack(.mixes) }
-            Tab("Library", systemImage: "music.note.list", value: Destination.library) { stack(.library) }
-        }
-        .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory { NowPlayingBar() }
-    }
-
-    private func stack(_ root: Destination) -> some View {
-        NavigationStack {
-            destinationView(root)
-                .navigationDestination(for: Destination.self) { destinationView($0) }
-        }
+        if sizeClass == .regular { SplitShell() } else { PhoneTabs() }
     }
 }
-#else
-struct MacSplit: View {
-    @Environment(AppRouter.self) private var router
-    @Environment(LibraryStore.self) private var library
 
+/// Settings as a sheet on iPhone / iPad.
+private struct SettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
     var body: some View {
-        @Bindable var router = router
-        NavigationSplitView {
-            List(selection: $router.destination) {
-                Label("Home", systemImage: "house").tag(Destination.home)
-                Label("Mixes", systemImage: "dot.radiowaves.left.and.right").tag(Destination.mixes)
-                Label("Library", systemImage: "music.note.list").tag(Destination.library)
-                Label("Insights", systemImage: "chart.bar").tag(Destination.insights)
-                Section("Friends") {
-                    ForEach(library.sortedFriends) { f in
-                        Label { Text(f.name) } icon: { FriendAvatar(f, size: 20) }.tag(Destination.friend(f.id))
+        NavigationStack {
+            SettingsView()
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
                     }
                 }
-            }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 230)
-        } detail: {
-            NavigationStack {
-                destinationView(router.destination ?? .home)
-                    .navigationDestination(for: Destination.self) { destinationView($0) }
-            }
         }
     }
 }
 #endif
+
+/// Connect Spotify / Apple Music on its own (from `router.showConnect`).
+private struct ConnectSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                ConnectServicesView()
+                    .padding(Theme.Space.page)
+            }
+            .pageBackground()
+            .navigationTitle("Music services")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        #if os(macOS)
+        .frame(width: 560, height: 520)
+        #endif
+        .presentationDetents([.medium, .large])
+    }
+}
+
+private extension View {
+    /// First run: a full-screen cover on iPhone/iPad, a sheet over the window on Mac.
+    @ViewBuilder func onboarding(isPresented: Bool) -> some View {
+        let binding = Binding(get: { isPresented }, set: { _ in })
+        #if os(iOS)
+        fullScreenCover(isPresented: binding) { OnboardingView() }
+        #else
+        sheet(isPresented: binding) { OnboardingView().frame(width: 640, height: 640) }
+        #endif
+    }
+}

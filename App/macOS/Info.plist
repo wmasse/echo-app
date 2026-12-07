@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Spotifriend</string>
+	<string>Echo</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -17,7 +17,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -30,15 +30,27 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.music</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Spotifriend reads what's playing in Spotify or Music so it can tell you who put you on to it.</string>
+	<string>Echo reads what's playing in Spotify or Music so it can tell you who put you on to it.</string>
 	<key>NSAppleMusicUsageDescription</key>
-	<string>Spotifriend plays songs your friends recommend and saves mixes to your Apple Music library.</string>
+	<string>Echo plays songs your friends recommend and saves mixes to your Apple Music library.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Pick friends from your contacts so their name and photo come along.</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Echo</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>app.spotifriend.friend</string>
+		<string>app.spotifriend.mix</string>
+		<string>app.spotifriend.page</string>
+	</array>
+	<key>SFCloudKitEnabled</key>
+	<string>$(SF_CLOUDKIT_ENABLED)</string>
 	<key>SFLastFMKey</key>
 	<string>$(SF_LASTFM_KEY)</string>
 	<key>SFSpotifyClientID</key>

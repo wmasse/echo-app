@@ -27,7 +27,8 @@ targets:
     platform: iOS
     sources:
       - App/Shared
-      - App/iOS
+      - path: App/iOS
+        excludes: ["Icon/**"] # the icon generator script, not app code
       - Extensions/Intents
     dependencies:
       - package: SpotifriendKit
@@ -45,25 +46,31 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.spotifriend.ios
-        PRODUCT_NAME: Spotifriend
+        PRODUCT_NAME: Echo
+        PRODUCT_MODULE_NAME: Spotifriend # keep the module name; only the product is renamed
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: App/iOS/Spotifriend.entitlements
     info:
       path: App/iOS/Info.plist
       properties:
-        CFBundleDisplayName: Spotifriend
+        CFBundleDisplayName: Echo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true }
-        NSAppleMusicUsageDescription: Spotifriend plays songs your friends recommend and saves mixes to your Apple Music library.
+        NSAppleMusicUsageDescription: Echo plays songs your friends recommend and saves mixes to your Apple Music library.
         NSContactsUsageDescription: Pick friends from your contacts so their name and photo come along.
         SFSpotifyClientID: $(SF_SPOTIFY_CLIENT_ID)
         SFLastFMKey: $(SF_LASTFM_KEY)
+        SFCloudKitEnabled: $(SF_CLOUDKIT_ENABLED)
         CFBundleURLTypes:
           - CFBundleURLName: app.spotifriend
             CFBundleURLSchemes: [spotifriend]
         LSApplicationQueriesSchemes: [spotify, music]
         UIBackgroundModes: [audio]
+        NSUserActivityTypes: [app.spotifriend.friend, app.spotifriend.mix, app.spotifriend.page]
+        ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: App/iOS/Spotifriend.entitlements
       properties:
@@ -90,24 +97,32 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.spotifriend.mac
-        PRODUCT_NAME: Spotifriend
+        PRODUCT_NAME: Echo
+        PRODUCT_MODULE_NAME: Spotifriend # keep the module name; only the product is renamed
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
         ENABLE_HARDENED_RUNTIME: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: App/macOS/Spotifriend.entitlements
     info:
       path: App/macOS/Info.plist
       properties:
-        CFBundleDisplayName: Spotifriend
+        CFBundleDisplayName: Echo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.music
-        NSAppleMusicUsageDescription: Spotifriend plays songs your friends recommend and saves mixes to your Apple Music library.
-        NSAppleEventsUsageDescription: Spotifriend reads what's playing in Spotify or Music so it can tell you who put you on to it.
+        NSAppleMusicUsageDescription: Echo plays songs your friends recommend and saves mixes to your Apple Music library.
+        NSAppleEventsUsageDescription: Echo reads what's playing in Spotify or Music so it can tell you who put you on to it.
         NSContactsUsageDescription: Pick friends from your contacts so their name and photo come along.
         SFSpotifyClientID: $(SF_SPOTIFY_CLIENT_ID)
         SFLastFMKey: $(SF_LASTFM_KEY)
+        SFCloudKitEnabled: $(SF_CLOUDKIT_ENABLED)
         CFBundleURLTypes:
           - CFBundleURLName: app.spotifriend
             CFBundleURLSchemes: [spotifriend]
+        NSUserActivityTypes: [app.spotifriend.friend, app.spotifriend.mix, app.spotifriend.page]
+        ITSAppUsesNonExemptEncryption: false
+        NSHumanReadableCopyright: "© 2026 Echo"
     entitlements:
       path: App/macOS/Spotifriend.entitlements
       properties:
@@ -133,7 +148,9 @@ targets:
     info:
       path: Extensions/ShareExtension/Info.plist
       properties:
-        CFBundleDisplayName: Spotifriend
+        CFBundleDisplayName: Echo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
@@ -151,6 +168,7 @@ targets:
     platform: iOS
     sources:
       - Extensions/Widgets
+      - Extensions/Intents/Shared
     dependencies:
       - package: SpotifriendKit
         product: SFCore
@@ -158,6 +176,7 @@ targets:
         product: SFDesign
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
+      - sdk: AppIntents.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.spotifriend.ios.widgets
@@ -166,7 +185,9 @@ targets:
     info:
       path: Extensions/Widgets/Info.plist
       properties:
-        CFBundleDisplayName: Spotifriend
+        CFBundleDisplayName: Echo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

@@ -1,29 +1,46 @@
 import SwiftUI
 import SFCore
+import SFDesign
 
 @main
 struct SpotifriendMacApp: App {
-    @State private var services = AppContainer.live()
-    @AppStorage("showMenuBarExtra") private var showMenuBarExtra = true
+    @State private var services = AppContainer.shared
+    @AppStorage(SettingsKeys.showMenuBarExtra) private var showMenuBarExtra = true
 
     var body: some Scene {
-        Window("Spotifriend", id: "main") {
+        // A single main window: macOS restores its frame and the SceneStorage-backed sidebar selection.
+        Window("Echo", id: "main") {
             RootView()
                 .withServices(services)
                 .frame(minWidth: 860, minHeight: 560)
-                .task { services.music.startPolling() }
+                .task { AppContainer.startListening(services) }
         }
         .defaultSize(width: 1180, height: 760)
+        .commands { SpotifriendCommands(services: services) }
 
         Settings {
-            SettingsView().withServices(services)
+            SettingsView()
+                .withServices(services)
         }
 
         MenuBarExtra(isInserted: $showMenuBarExtra) {
-            MenuBarPanel().withServices(services)
+            MenuBarPanel()
+                .withServices(services)
         } label: {
-            Image(systemName: "dot.radiowaves.left.and.right")
+            MenuBarLabel(music: services.music, library: services.library)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// The menu bar glyph: the Echo mark, with a dot when the song playing is one a friend put you on to.
+private struct MenuBarLabel: View {
+    let music: MusicHub
+    let library: LibraryStore
+
+    var body: some View {
+        let isPick = music.nowPlaying.flatMap { library.pick(matching: $0.item) } != nil
+        Image(systemName: isPick ? "person.wave.2.fill" : "dot.radiowaves.left.and.right")
+            .accessibilityLabel(isPick ? "Echo: playing a friend's pick" : "Echo")
     }
 }
