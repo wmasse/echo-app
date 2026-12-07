@@ -88,7 +88,7 @@ struct SpotifriendCommands: Commands {
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         panel.title = "Import Backup"
-        panel.message = "Choose a Spotifriend backup (from this version or Spotifriend 1). Nothing you have is replaced."
+        panel.message = "Choose a backup from Echo or Spotifriend 1. Nothing you have is replaced."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Backup.importFile(at: url, into: library, router: router)
     }

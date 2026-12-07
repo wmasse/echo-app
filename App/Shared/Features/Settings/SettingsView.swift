@@ -182,7 +182,7 @@ private struct MenuBarSection: View {
         #if os(macOS)
         Section("Menu bar") {
             Toggle(isOn: $showMenuBarExtra) {
-                Explained(title: "Show Spotifriend in the menu bar",
+                Explained(title: "Show Echo in the menu bar",
                           detail: "See who put you on to what's playing, and credit a friend in one click.")
             }
         }
@@ -332,7 +332,7 @@ private struct DataSection: View {
         } header: {
             Text("Your data")
         } footer: {
-            Text(note ?? "Backups are one readable JSON file. Imports from this version or Spotifriend 1 are merged — nothing you have is replaced.")
+            Text(note ?? "Backups are one readable JSON file. Imports from Echo or Spotifriend 1 are merged — nothing you have is replaced.")
         }
         .fileExporter(isPresented: Binding(get: { exportDoc != nil }, set: { if !$0 { exportDoc = nil } }),
                       document: exportDoc, contentType: .json, defaultFilename: BackupDocument.defaultFilename) { result in
@@ -349,7 +349,7 @@ private struct DataSection: View {
                 let r = try library.importData(Data(contentsOf: url))
                 note = "Imported \(r.friends) new friends and \(r.picks) new songs."
             } catch {
-                note = "That file doesn't look like a Spotifriend backup."
+                note = "That file doesn't look like an Echo or Spotifriend backup."
             }
         }
         .confirmationDialog("Erase all friends, picks and mixes?", isPresented: $confirmReset, titleVisibility: .visible) {
@@ -383,7 +383,7 @@ private struct PrivacySection: View {
     var body: some View {
         Section("Privacy") {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text("Your friends and picks live on this device, in a file only Spotifriend and its widgets read.")
+                Text("Your friends and picks live on this device, in a file only Echo and its widgets read.")
                 Text("Nothing leaves it unless you send a song, share an invite or mix, or connect a music service — and then only what that needs.")
                 Text("No ads. No tracking. No selling anything to anyone.")
             }
@@ -404,7 +404,7 @@ private struct AboutSection: View {
                 EchoRings(color: Theme.accent, isAnimating: false, rings: 4)
                     .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Spotifriend").font(Theme.Typography.headline).foregroundStyle(Theme.ink)
+                    Text("Echo").font(Theme.Typography.headline).foregroundStyle(Theme.ink)
                     Text("Version \(version)").font(Theme.Typography.caption).foregroundStyle(Theme.inkSecondary)
                 }
             }
@@ -419,13 +419,13 @@ private struct AboutSection: View {
         Section {
             Credit(name: "Apple Music", detail: "Song search, artwork and 30-second previews, with or without an account. Apple Music is a trademark of Apple Inc.",
                    url: "https://www.apple.com/apple-music/")
-            Credit(name: "Spotify", detail: "Song details and playback when you connect. Spotify is a trademark of Spotify AB. Spotifriend isn't made by or affiliated with Spotify.",
+            Credit(name: "Spotify", detail: "Song details and playback when you connect. Spotify is a trademark of Spotify AB. Echo isn't made by or affiliated with Spotify.",
                    url: "https://www.spotify.com")
             Credit(name: "Last.fm", detail: "Similar artists and tags that help Echo build mixes. Powered by AudioScrobbler.",
                    url: "https://www.last.fm")
             Credit(name: "Odesli (song.link)", detail: "Finds the same song on the other service so links open for everyone.",
                    url: "https://odesli.co")
-            Credit(name: "Echo", detail: "The mix engine, from myechosounds.com.",
+            Credit(name: "myechosounds.com", detail: "Where Echo's mix engine began.",
                    url: "https://myechosounds.com")
         } header: {
             Text("Made with")

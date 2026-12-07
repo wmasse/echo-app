@@ -9,6 +9,7 @@ struct OnboardingView: View {
 
     @Environment(LibraryStore.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var step: Step = .welcome
     @State private var forward = true
     @State private var name = ""
@@ -21,7 +22,9 @@ struct OnboardingView: View {
             pages
             bottomBar
         }
-        .background(AmbientBackground(Theme.friendColor(colorIndex), intensity: step == .you ? 0.28 : 0.16))
+        // Light: a soft wash of your colour. Dark ("Gallery"): near-black, colour only where it means something.
+        .background(AmbientBackground(Theme.friendColor(colorIndex),
+                                      intensity: colorScheme == .dark ? (step == .you ? 0.14 : 0) : (step == .you ? 0.28 : 0.16)))
         .animation(Theme.Motion.smooth, value: colorIndex)
         .onAppear {
             let p = library.profile
@@ -186,7 +189,7 @@ private struct WelcomePage: View {
                     .font(.system(.largeTitle, design: .serif).weight(.semibold))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Spotifriend keeps the songs your friends send you, credited to them — and makes mixes from the ones you love.")
+                Text("Echo keeps the songs your friends send you, credited to them — and turns the ones you love into mixes.")
                     .font(Theme.Typography.body)
                     .foregroundStyle(Theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -195,7 +198,7 @@ private struct WelcomePage: View {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 Point(symbol: "person.2", title: "Picks from friends",
                       text: "Paste a link, a whole group chat, or what's playing. It's saved with who sent it.")
-                Point(symbol: "dot.radiowaves.left.and.right", title: "Echo makes mixes",
+                Point(symbol: "dot.radiowaves.left.and.right", title: "Mixes from a few songs",
                       text: "Start from a few songs, or a friend, and Echo builds the rest.")
                 Point(symbol: "heart", title: "Whose taste hits",
                       text: "See which friends you love most — and send the favour back.")
@@ -431,7 +434,7 @@ private struct FirstFriendsPage: View {
                 importNote = ("Imported \(r.friends) friends and \(r.picks) songs", true)
                 Haptics.success()
             } catch {
-                importNote = ("That file doesn't look like a Spotifriend backup.", false)
+                importNote = ("That file doesn't look like an Echo or Spotifriend backup.", false)
             }
         }
     }

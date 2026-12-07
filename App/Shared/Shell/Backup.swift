@@ -15,7 +15,7 @@ struct BackupDocument: FileDocument, Identifiable {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 
     static var defaultFilename: String {
-        "Spotifriend Backup \(Date.now.formatted(.iso8601.year().month().day()))"
+        "Echo Backup \(Date.now.formatted(.iso8601.year().month().day()))"
     }
 }
 
@@ -37,7 +37,7 @@ enum Backup {
         } catch {
             router.alert = AlertMessage(
                 title: "Couldn't import that file",
-                message: "It doesn't look like a Spotifriend backup. (\(error.localizedDescription))"
+                message: "It doesn't look like an Echo or Spotifriend backup. (\(error.localizedDescription))"
             )
         }
     }

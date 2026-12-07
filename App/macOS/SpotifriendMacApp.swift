@@ -9,7 +9,7 @@ struct SpotifriendMacApp: App {
 
     var body: some Scene {
         // A single main window: macOS restores its frame and the SceneStorage-backed sidebar selection.
-        Window("Spotifriend", id: "main") {
+        Window("Echo", id: "main") {
             RootView()
                 .withServices(services)
                 .frame(minWidth: 860, minHeight: 560)
@@ -41,6 +41,6 @@ private struct MenuBarLabel: View {
     var body: some View {
         let isPick = music.nowPlaying.flatMap { library.pick(matching: $0.item) } != nil
         Image(systemName: isPick ? "person.wave.2.fill" : "dot.radiowaves.left.and.right")
-            .accessibilityLabel(isPick ? "Spotifriend: playing a friend's pick" : "Spotifriend")
+            .accessibilityLabel(isPick ? "Echo: playing a friend's pick" : "Echo")
     }
 }

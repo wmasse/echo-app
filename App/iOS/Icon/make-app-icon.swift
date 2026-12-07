@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Draws the Spotifriend app icon: the Echo rings on warm ember, with a friend's dot on a ring
+// Draws the Echo app icon: the Echo rings on warm ember, with a friend's dot on a ring
 // ("someone's signal reaching you"). Run from the repo root:
 //   swift App/iOS/Icon/make-app-icon.swift
 // Writes the iOS icon (full-bleed 1024, the system masks it) and every macOS size (rounded
@@ -13,41 +13,58 @@ func rgb(_ hex: Int, _ a: CGFloat = 1) -> CGColor {
     CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: a)
 }
 
-/// Draws the artwork into `rect` of `ctx` (the art is resolution-independent).
-func drawArt(_ ctx: CGContext, in rect: CGRect) {
-    let s = rect.width / 1024
-    // Ember ground: lighter, warmer top-left to deeper bottom-right.
-    let space = CGColorSpace(name: CGColorSpace.sRGB)!
-    let ground = CGGradient(colorsSpace: space, colors: [rgb(0xF08A4B), rgb(0xE0602A), rgb(0xB83E18)] as CFArray, locations: [0, 0.55, 1])!
-    ctx.drawLinearGradient(ground, start: CGPoint(x: rect.minX, y: rect.maxY), end: CGPoint(x: rect.maxX, y: rect.minY), options: [])
-    // A soft light bloom behind the rings.
-    let center = CGPoint(x: rect.midX - 40 * s, y: rect.midY - 30 * s)
-    let bloom = CGGradient(colorsSpace: space, colors: [rgb(0xFFE3C8, 0.45), rgb(0xFFE3C8, 0)] as CFArray, locations: [0, 1])!
-    ctx.drawRadialGradient(bloom, startCenter: center, startRadius: 0, endCenter: center, endRadius: 520 * s, options: [])
+enum Variant { case light, dark, tinted }
 
-    // Echo rings: paper colour, fading outward.
-    let paper = 0xFBF3EA
+/// Draws the artwork into `rect` of `ctx` (the art is resolution-independent).
+/// light: rings in paper on ember. dark ("Gallery"): ember rings on near-black.
+/// tinted: greyscale on black, for the system to tint (iOS tinted home screens).
+func drawArt(_ ctx: CGContext, in rect: CGRect, variant: Variant = .light) {
+    let s = rect.width / 1024
+    let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    let center = CGPoint(x: rect.midX - 14 * s, y: rect.midY - 14 * s)
+    switch variant {
+    case .light:
+        // Ember ground: lighter, warmer top-left to deeper bottom-right, with a soft bloom behind the rings.
+        let ground = CGGradient(colorsSpace: space, colors: [rgb(0xF08A4B), rgb(0xE0602A), rgb(0xB83E18)] as CFArray, locations: [0, 0.55, 1])!
+        ctx.drawLinearGradient(ground, start: CGPoint(x: rect.minX, y: rect.maxY), end: CGPoint(x: rect.maxX, y: rect.minY), options: [])
+        let bloom = CGGradient(colorsSpace: space, colors: [rgb(0xFFE3C8, 0.45), rgb(0xFFE3C8, 0)] as CFArray, locations: [0, 1])!
+        ctx.drawRadialGradient(bloom, startCenter: center, startRadius: 0, endCenter: center, endRadius: 520 * s, options: [])
+    case .dark:
+        ctx.setFillColor(rgb(0x0C0C0E))
+        ctx.fill(rect)
+        let glow = CGGradient(colorsSpace: space, colors: [rgb(0xFF7A45, 0.22), rgb(0xFF7A45, 0)] as CFArray, locations: [0, 1])!
+        ctx.drawRadialGradient(glow, startCenter: center, startRadius: 0, endCenter: center, endRadius: 540 * s, options: [])
+    case .tinted:
+        ctx.setFillColor(rgb(0x000000))
+        ctx.fill(rect)
+    }
+
+    let ringColor: Int = switch variant { case .light: 0xFBF3EA; case .dark: 0xFF7A45; case .tinted: 0xFFFFFF }
     let rings: [(r: CGFloat, w: CGFloat, a: CGFloat)] = [(150, 44, 0.95), (262, 38, 0.62), (374, 32, 0.34)]
-    ctx.setLineCap(.round)
     for ring in rings {
-        ctx.setStrokeColor(rgb(paper, ring.a))
+        ctx.setStrokeColor(rgb(ringColor, ring.a))
         ctx.setLineWidth(ring.w * s)
         let r = ring.r * s
         ctx.strokeEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
     }
     // The source: a solid dot.
     let dot: CGFloat = 70 * s
-    ctx.setFillColor(rgb(paper))
+    ctx.setFillColor(rgb(ringColor))
     ctx.fillEllipse(in: CGRect(x: center.x - dot, y: center.y - dot, width: dot * 2, height: dot * 2))
 
-    // A friend: a deep ink dot riding the middle ring, up and to the right.
+    // A friend: a dot riding the middle ring, up and to the right.
     let angle: CGFloat = .pi / 4.2
     let fr: CGFloat = 262 * s
     let fc = CGPoint(x: center.x + cos(angle) * fr, y: center.y + sin(angle) * fr)
     let fd: CGFloat = 58 * s
-    ctx.setFillColor(rgb(0x2A1710))
+    let (fill, rim): (Int, Int) = switch variant {
+    case .light: (0x2A1710, 0xFBF3EA)
+    case .dark: (0xF4F2EE, 0x0C0C0E)
+    case .tinted: (0xFFFFFF, 0x000000)
+    }
+    ctx.setFillColor(rgb(fill))
     ctx.fillEllipse(in: CGRect(x: fc.x - fd, y: fc.y - fd, width: fd * 2, height: fd * 2))
-    ctx.setStrokeColor(rgb(paper))
+    ctx.setStrokeColor(rgb(rim))
     ctx.setLineWidth(14 * s)
     ctx.strokeEllipse(in: CGRect(x: fc.x - fd, y: fc.y - fd, width: fd * 2, height: fd * 2))
 }
@@ -71,8 +88,8 @@ func write(_ image: CGImage, to path: String) {
 }
 
 /// iOS: opaque, full bleed.
-func iosIcon(_ size: Int) -> CGImage {
-    image(size: size, opaque: true) { ctx, rect in drawArt(ctx, in: rect) }
+func iosIcon(_ size: Int, _ variant: Variant = .light) -> CGImage {
+    image(size: size, opaque: true) { ctx, rect in drawArt(ctx, in: rect, variant: variant) }
 }
 
 /// macOS: 824/1024 rounded square, centred, with a soft drop shadow (Big Sur+ icon grid).
@@ -97,6 +114,8 @@ func macIcon(_ size: Int) -> CGImage {
 
 let root = FileManager.default.currentDirectoryPath
 write(iosIcon(1024), to: "\(root)/App/iOS/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png")
+write(iosIcon(1024, .dark), to: "\(root)/App/iOS/Assets.xcassets/AppIcon.appiconset/AppIcon-1024-dark.png")
+write(iosIcon(1024, .tinted), to: "\(root)/App/iOS/Assets.xcassets/AppIcon.appiconset/AppIcon-1024-tinted.png")
 for (pt, scale) in [(16, 1), (16, 2), (32, 1), (32, 2), (128, 1), (128, 2), (256, 1), (256, 2), (512, 1), (512, 2)] {
     let px = pt * scale
     write(macIcon(px), to: "\(root)/App/macOS/Assets.xcassets/AppIcon.appiconset/icon_\(pt)x\(pt)@\(scale)x.png")

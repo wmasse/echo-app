@@ -83,7 +83,7 @@ struct RootView: View {
         if shell.handleExtraLink(url, router: router) { return }
         if social.handle(url) { return }
         if url.scheme == "spotifriend" { return }
-        // A plain music link (e.g. dragged onto the Dock icon, or "Open in Spotifriend").
+        // A plain music link (e.g. dragged onto the Dock icon, or "Open in Echo").
         Task {
             if let items = try? await music.items(fromLinksIn: url.absoluteString), !items.isEmpty {
                 router.addMusic(items: items)
@@ -121,7 +121,7 @@ struct RootView: View {
         activity.isEligibleForHandoff = true
         activity.isEligibleForSearch = false
         switch page {
-        case .friend(let id): activity.title = library.friend(id).map { "\($0.name) on Spotifriend" }
+        case .friend(let id): activity.title = library.friend(id).map { "\($0.name) on Echo" }
         case .mix(let id): activity.title = library.mix(id)?.title
         default: activity.title = page.title
         }

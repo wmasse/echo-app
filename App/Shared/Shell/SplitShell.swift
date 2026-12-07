@@ -116,7 +116,7 @@ struct SplitShell: View {
             Button { router.mixRequest = MixRequest(purpose: mixPurpose) } label: {
                 Label("Make a Mix", systemImage: "dot.radiowaves.left.and.right")
             }
-            .help("Make a mix with Echo")
+            .help("Make a mix from a few songs, or for a friend")
             Button { router.addMusic() } label: {
                 Label("Add Music", systemImage: "plus")
             }

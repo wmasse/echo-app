@@ -15,7 +15,7 @@ struct WhoPutMeOnIntent: AppIntent {
         let s = AppContainer.shared
         await s.music.refreshNowPlaying()
         guard let np = s.music.nowPlaying else {
-            return .result(dialog: "Nothing seems to be playing. Spotifriend reads what's playing once Spotify or Apple Music is connected.")
+            return .result(dialog: "Nothing seems to be playing. Echo reads what's playing once Spotify or Apple Music is connected.")
         }
         guard let pick = s.library.pick(matching: np.item) else {
             return .result(dialog: "“\(np.item.name)” isn't from a friend yet. Say “Add this song from” and a name to credit someone.")
@@ -73,7 +73,7 @@ struct ShowFriendIntent: OpenIntent {
 
 struct MakeMixForFriendIntent: AppIntent {
     static let title: LocalizedStringResource = "Make a Mix for a Friend"
-    static let description = IntentDescription("Opens Echo with a mix built from what a friend likes.")
+    static let description = IntentDescription("Opens Echo to make a mix from what a friend likes.")
     static let openAppWhenRun = true
 
     @Parameter(title: "Friend") var friend: FriendEntity

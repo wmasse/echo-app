@@ -303,13 +303,17 @@ struct CountBadge: View {
     }
 }
 
-/// The page takes the colour of what it's about — softly.
+/// The page takes the colour of what it's about — softly, in light mode. In dark mode ("Gallery")
+/// the ground stays near-black and the artwork carries the colour.
 struct WidgetWash: View {
     let color: Color
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         ZStack {
             Theme.ground
-            LinearGradient(colors: [color.opacity(0.32), color.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            if scheme == .light {
+                LinearGradient(colors: [color.opacity(0.32), color.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
         }
     }
 }
@@ -325,7 +329,7 @@ struct CaughtUpView: View {
             Text(hasLibrary ? "All caught up" : "Nothing yet")
                 .font(.system(.headline, design: .serif))
                 .foregroundStyle(Theme.ink)
-            Text(hasLibrary ? "When a friend sends you something, it'll wait here." : "Open Spotifriend to add a song a friend put you on to.")
+            Text(hasLibrary ? "When a friend sends you something, it'll wait here." : "Open Echo to add a song a friend put you on to.")
                 .font(.caption)
                 .foregroundStyle(Theme.inkSecondary)
             Link(destination: URL(string: "spotifriend://add")!) {
