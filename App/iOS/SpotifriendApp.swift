@@ -3,13 +3,13 @@ import SFCore
 
 @main
 struct SpotifriendApp: App {
-    @State private var services = AppContainer.live()
+    @State private var services = AppContainer.shared
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .withServices(services)
-                .task { services.music.startPolling() }
+                .task { AppContainer.startListening(services) }
         }
     }
 }

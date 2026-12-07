@@ -17,7 +17,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -30,7 +30,9 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>spotify</string>
@@ -40,6 +42,12 @@
 	<string>Spotifriend plays songs your friends recommend and saves mixes to your Apple Music library.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Pick friends from your contacts so their name and photo come along.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>app.spotifriend.friend</string>
+		<string>app.spotifriend.mix</string>
+		<string>app.spotifriend.page</string>
+	</array>
 	<key>SFLastFMKey</key>
 	<string>$(SF_LASTFM_KEY)</string>
 	<key>SFSpotifyClientID</key>
