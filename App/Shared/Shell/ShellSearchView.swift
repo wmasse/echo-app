@@ -120,7 +120,7 @@ struct ShellSearchView: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionHeader("From friends", subtitle: pickHits.count > 8 ? "\(pickHits.count) matches" : nil)
             ForEach(pickHits.prefix(8)) { pick in
-                Button { openPick(pick) } label: {
+                NavigationLink(value: Destination.pick(pick.id)) {
                     SearchItemRow(item: pick.item) {
                         let names = library.friends(pick.friendIDs).map(\.firstName)
                         Text("from " + ListFormatter.localizedString(byJoining: names))
@@ -146,7 +146,7 @@ struct ShellSearchView: View {
             ForEach(catalog.prefix(20)) { item in
                 Button {
                     if let pick = library.pick(matching: item) {
-                        openPick(pick)
+                        router.open(.pick(pick.id))
                     } else {
                         router.addMusic(items: [item])
                     }
@@ -167,9 +167,6 @@ struct ShellSearchView: View {
             }
         }
     }
-
-    @Environment(ShellModel.self) private var shell
-    private func openPick(_ pick: Pick) { shell.presentedPick = PickRoute(id: pick.id) }
 
     private var catalogTitle: String {
         if let s = music.activeService { return "On \(s.displayName)" }

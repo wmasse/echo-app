@@ -49,6 +49,8 @@
 		<string>app.spotifriend.mix</string>
 		<string>app.spotifriend.page</string>
 	</array>
+	<key>SFCloudKitEnabled</key>
+	<string>$(SF_CLOUDKIT_ENABLED)</string>
 	<key>SFLastFMKey</key>
 	<string>$(SF_LASTFM_KEY)</string>
 	<key>SFSpotifyClientID</key>

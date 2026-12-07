@@ -29,20 +29,11 @@ struct RootView: View {
             .sheet(item: $router.mixRequest) { MixStudioSheet(request: $0) }
             .sheet(isPresented: $router.showConnect) { ConnectSheet() }
             .sheet(isPresented: $shell.showInvite) { InviteSheet() }
-            .sheet(item: $shell.presentedPick) { route in
-                NavigationStack {
-                    PickDetailView(pickID: route.id)
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { shell.presentedPick = nil } } }
-                        .navigationDestination(for: Destination.self) { d in destinationView(d) }
-                }
-                #if os(macOS)
-                .frame(minWidth: 520, minHeight: 560)
-                #endif
-            }
             #if os(iOS)
             .sheet(isPresented: $shell.showSettings) { SettingsSheet() }
             #endif
-            // Until the social session's `.incomingShares()` lands, the shell presents the first pending share.
+            // TODO(merge): replace with `.incomingShares()` from Features/Social and delete this sheet,
+            // `incomingShare`, `displayedShare`, `shareDismissed` and `IdentifiedShare` (or shares show twice).
             .sheet(item: incomingShare, onDismiss: shareDismissed) { item in
                 IncomingShareSheet(share: item.share).onAppear { displayedShare = item.share }
             }
@@ -51,6 +42,7 @@ struct RootView: View {
             } message: { Text($0.message) }
             .onboarding(isPresented: !library.profile.onboardingCompleted)
             .environment(shell)
+            .environment(\.presentInvite, InviteAction { shell.showInvite = true })
             .onOpenURL { open($0) }
             .onContinueUserActivity(ShellActivity.friend, perform: continueActivity)
             .onContinueUserActivity(ShellActivity.mix, perform: continueActivity)
@@ -97,11 +89,7 @@ struct RootView: View {
 
     private func continueSpotlight(_ activity: NSUserActivity) {
         guard let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
-        if id.hasPrefix("pick/"), let uuid = UUID(uuidString: String(id.dropFirst(5))) {
-            shell.presentedPick = PickRoute(id: uuid)
-        } else {
-            router.open(token: id)
-        }
+        router.open(token: id) // "friend/<uuid>" or "pick/<uuid>"
     }
 
     // MARK: Handoff

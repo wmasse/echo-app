@@ -2,25 +2,19 @@ import SwiftUI
 import SFCore
 
 /// Shell-only UI state that isn't part of the shared `AppRouter` contract: the settings sheet on
-/// iPhone/iPad, a pick opened from a widget or Spotlight, the search text.
+/// iPhone/iPad, the invite sheet, the search text.
 @MainActor
 @Observable
 final class ShellModel {
     var showSettings = false
     var showInvite = false
-    var presentedPick: PickRoute?
     /// Set to jump to the search tab (iPhone) or search field (sidebar) with this text.
     var searchRequest: String?
 
     /// Handles spotifriend:// URLs the router doesn't know (pick/<id>, library, search?q=, settings…).
     func handleExtraLink(_ url: URL, router: AppRouter) -> Bool {
         guard url.scheme == "spotifriend" else { return false }
-        let id = url.pathComponents.dropFirst().first.flatMap(UUID.init(uuidString:))
         switch url.host {
-        case "pick":
-            guard let id else { return false }
-            presentedPick = PickRoute(id: id)
-            return true
         case "upnext":
             router.open(.home)
             return true
@@ -45,4 +39,15 @@ final class ShellModel {
             return false
         }
     }
+}
+
+/// Feature views open the invite sheet with `@Environment(\.presentInvite) var presentInvite` → `presentInvite()`.
+/// RootView provides it (Settings on Mac presents its own).
+struct InviteAction {
+    let action: @MainActor () -> Void
+    @MainActor func callAsFunction() { action() }
+}
+
+extension EnvironmentValues {
+    @Entry var presentInvite = InviteAction {}
 }

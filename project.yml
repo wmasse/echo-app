@@ -63,6 +63,7 @@ targets:
         NSContactsUsageDescription: Pick friends from your contacts so their name and photo come along.
         SFSpotifyClientID: $(SF_SPOTIFY_CLIENT_ID)
         SFLastFMKey: $(SF_LASTFM_KEY)
+        SFCloudKitEnabled: $(SF_CLOUDKIT_ENABLED)
         CFBundleURLTypes:
           - CFBundleURLName: app.spotifriend
             CFBundleURLSchemes: [spotifriend]
@@ -115,6 +116,7 @@ targets:
         NSContactsUsageDescription: Pick friends from your contacts so their name and photo come along.
         SFSpotifyClientID: $(SF_SPOTIFY_CLIENT_ID)
         SFLastFMKey: $(SF_LASTFM_KEY)
+        SFCloudKitEnabled: $(SF_CLOUDKIT_ENABLED)
         CFBundleURLTypes:
           - CFBundleURLName: app.spotifriend
             CFBundleURLSchemes: [spotifriend]

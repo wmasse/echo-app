@@ -16,11 +16,9 @@ func destinationView(_ d: Destination) -> some View {
     case .library: LibraryView()
     case .insights: InsightsView()
     case .settings: SettingsView()
+    case .pick(let id): PickDetailView(pickID: id)
     }
 }
-
-/// A pick opened from search (Destination has no pick case; the shell pushes it itself).
-struct PickRoute: Hashable, Identifiable { let id: UUID }
 
 extension Destination {
     /// "home", "friend/<uuid>", "mix/<uuid>"… Same shape as the spotifriend:// deep links.
@@ -34,6 +32,7 @@ extension Destination {
         case .library: "library"
         case .insights: "insights"
         case .settings: "settings"
+        case .pick(let id): "pick/\(id.uuidString)"
         }
     }
 
@@ -49,6 +48,7 @@ extension Destination {
         case "library": self = .library
         case "insights": self = .insights
         case "settings": self = .settings
+        case "pick": guard let id else { return nil }; self = .pick(id)
         default: return nil
         }
     }
@@ -58,7 +58,7 @@ extension Destination {
     /// Top-level places (tabs / sidebar rows) as opposed to pages pushed on top of them.
     var isRoot: Bool {
         switch self {
-        case .friend, .mix: false
+        case .friend, .mix, .pick: false
         default: true
         }
     }
@@ -73,6 +73,7 @@ extension Destination {
         case .library: "Library"
         case .insights: "Insights"
         case .settings: "Settings"
+        case .pick: "Song"
         }
     }
 
@@ -84,6 +85,7 @@ extension Destination {
         case .library: "music.note.list"
         case .insights: "chart.bar.xaxis"
         case .settings: "gearshape"
+        case .pick: "music.note"
         }
     }
 }

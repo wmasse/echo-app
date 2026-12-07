@@ -53,7 +53,7 @@ struct PhoneTabs: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory { NowPlayingBar() }
+        .modifier(NowPlayingAccessory(isActive: music.nowPlaying != nil || music.previewing != nil))
         .onChange(of: router.destination) { _, d in follow(d) }
         .onChange(of: shell.searchRequest) { _, q in
             guard let q else { return }
@@ -117,8 +117,21 @@ struct PhoneTabs: View {
             if router.path.last != .insights { router.path.append(.insights) }
         case .settings:
             shell.showSettings = true
-        case .friend, .mix:
+        case .friend, .mix, .pick:
             break // already pushed onto router.path by `open`
+        }
+    }
+}
+
+/// The now-playing bar under the tab bar, hidden when nothing plays (iOS 26.1+; on 26.0 it shows
+/// NowPlayingBar's own idle state). TODO(merge): pass `NowPlayingBar.isActive(music)` once mixes-ui lands.
+private struct NowPlayingAccessory: ViewModifier {
+    let isActive: Bool
+    func body(content: Content) -> some View {
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: isActive) { NowPlayingBar() }
+        } else {
+            content.tabViewBottomAccessory { NowPlayingBar() }
         }
     }
 }
