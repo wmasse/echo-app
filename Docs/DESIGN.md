@@ -1,7 +1,29 @@
-# Design: "Liner Notes"
+# Design: "Liner Notes" × "Gallery" (chosen 2026-12-07)
+
+The product is called **Echo**. All user-facing copy says "Echo" (internal identifiers such as
+`SpotifriendKit`, bundle IDs and the `spotifriend://` scheme stay for now).
 
 The look of a well-made record sleeve: the music and the people are the page; the controls are printed into it.
 Everything below is implemented as tokens and components in `SFDesign` — use them, don't restyle.
+
+## The hybrid the user chose (A + B)
+
+Keep A's foundation — warm light ground, tint only on interactive things, serif for human moments, no boxed
+buttons in content — and bring in B's art-forward energy:
+
+1. **Art hero on "about one thing" pages** (friend profile, mix detail, pick detail): a full-bleed artwork
+   hero about 45% of the screen (friend: their latest or most-loved pick; mix: bridge-song art or a 2×2 mosaic).
+   A bottom scrim darkens into the art; over it in white: avatar + eyebrow ("LATEST · WHEN THE SUN HITS"),
+   a big heavy name (40pt, -1 tracking), and the serif taste line. The hero's actions sit together on **one
+   translucent glass strip** (`.glassEffect()` / `.ultraThinMaterial` capsule) as white words — Send a song ·
+   Make her a mix · Blend · ••• — never separate pills. Below the hero the page returns to the warm ground.
+2. **Collections default to an art grid**: picks and mixes show as a grid (3 columns on iPhone, adaptive
+   ~140pt on Mac), 12pt continuous corners, title + one status word under each tile, a small status dot on the
+   art (new = accent, loved = loved colour). A "Grid · List" word toggle switches to A-style rows.
+3. **Dark mode leans B**: near-black ground; the artwork carries the colour.
+4. Stats, notes, section headers, the Up Next deck and everything else stay A.
+
+See the "A + B" artboard on the design canvas.
 
 ## Principles, and the research behind them
 
