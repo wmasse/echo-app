@@ -403,7 +403,11 @@ struct MixStudioSheet: View {
                 mix.purpose = purpose
                 mix.settings = settings
                 if mix.seeds.isEmpty { mix.seeds = seeds }
-                if mix.tasteMatch == nil, case .blend = purpose { mix.tasteMatch = match?.score }
+                if case .blend = purpose {
+                    if mix.tasteMatch == nil { mix.tasteMatch = match?.score }
+                    // Echo returns the bridge song as track 0 of a blend.
+                    if mix.bridgeSong == nil { mix.bridgeSong = match?.bridgeSong ?? mix.tracks.first?.item }
+                }
                 library.upsertMix(mix)
                 Haptics.success()
                 withAnimation(reduceMotion ? .easeInOut(duration: 0.25) : Theme.Motion.delight) { phase = .landed(mix) }

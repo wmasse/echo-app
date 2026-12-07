@@ -80,7 +80,8 @@ struct MenuBarPanel: View {
 
     private func creditedLine(_ friends: [Friend], pick: Pick?) -> some View {
         Button {
-            if let id = friends.first?.id { open { router.open(.friend(id)) } }
+            if let pick { open { router.open(.pick(pick.id)) } }
+            else if let id = friends.first?.id { open { router.open(.friend(id)) } }
         } label: {
             HStack(spacing: Theme.Space.xs) {
                 AvatarStack(friends, size: 22)
@@ -95,7 +96,7 @@ struct MenuBarPanel: View {
             .padding(.vertical, 4)
         }
         .buttonStyle(TactileStyle(radius: 10))
-        .accessibilityHint("Opens their profile")
+        .accessibilityHint("Opens the pick")
     }
 
     /// One click credits a friend: their faces in a row, then "someone new".
@@ -181,6 +182,11 @@ struct MenuBarPanel: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(TactileStyle(radius: 10))
+            .contextMenu {
+                Button { music.play([pick.item], router: router) } label: { Label("Play", systemImage: "play") }
+                Button { open { router.open(.pick(pick.id)) } } label: { Label("Open Pick", systemImage: "arrow.up.forward.app") }
+            }
+            .accessibilityAction(named: "Open pick") { open { router.open(.pick(pick.id)) } }
             .accessibilityLabel("Play \(pick.item.name) by \(pick.item.artistLine), from \(friends.map(\.firstName).joined(separator: " and "))")
 
             GlyphToggle("Heard it", symbol: "checkmark.circle", isOn: pick.reaction == .heard, tint: Theme.positive) {

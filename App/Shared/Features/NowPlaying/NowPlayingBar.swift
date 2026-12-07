@@ -62,7 +62,7 @@ struct NowPlayingBar: View {
             .buttonStyle(PressSinkStyle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityText(state, friends: friends))
-            .accessibilityHint(friends.isEmpty ? "Credits a friend for this song" : "Opens \(friends[0].firstName)’s profile")
+            .accessibilityHint(friends.isEmpty ? "Credits a friend for this song" : "Opens \(friends[0].firstName)’s pick")
 
             if isInline, friends.isEmpty {
                 // The ask still fits when the bar is squeezed beside the tab bar.
@@ -150,8 +150,8 @@ struct NowPlayingBar: View {
 
     private func openCredit(pick: Pick?, item: MusicItem) {
         Haptics.tap()
-        if let id = pick?.friendIDs.first {
-            router.open(.friend(id))
+        if let pick {
+            router.open(.pick(pick.id))
         } else {
             credit(item)
         }
@@ -166,10 +166,10 @@ struct NowPlayingBar: View {
         if state.isPreview {
             await music.stopPreview()
         } else if state.isPlaying {
-            await music.backend.pause()
+            await music.pause()
             await music.refreshNowPlaying()
         } else {
-            do { try await music.play([state.item]) } catch { router.show(error: error, title: "Couldn’t play that") }
+            do { try await music.resume() } catch { router.show(error: error, title: "Couldn’t play that") }
             await music.refreshNowPlaying()
         }
     }

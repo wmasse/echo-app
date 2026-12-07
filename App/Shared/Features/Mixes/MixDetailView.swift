@@ -114,7 +114,7 @@ struct MixDetailView: View {
     // MARK: Hero (full-bleed art, white type on a scrim, actions on one glass strip)
 
     private func bridgeSong(_ mix: Mix) -> MusicItem? {
-        if case .blend(let ids) = mix.purpose { return echo.blendMatch(friendIDs: ids, library: library)?.bridgeSong }
+        if case .blend(let ids) = mix.purpose { return mix.bridgeSong ?? echo.blendMatch(friendIDs: ids, library: library)?.bridgeSong }
         return nil
     }
 
@@ -389,7 +389,9 @@ struct MixDetailView: View {
         }
         Button { swap(track, in: mix) } label: { Label("Swap for Another", systemImage: "arrow.triangle.2.circlepath") }
         Button { router.mixRequest = MixRequest(seeds: [track.item]) } label: { Label("Make a Mix From This", systemImage: "dot.radiowaves.left.and.right") }
-        if library.pick(matching: track.item) == nil {
+        if let pick = library.pick(matching: track.item) {
+            Button { router.open(.pick(pick.id)) } label: { Label("Open Pick", systemImage: "quote.bubble") }
+        } else {
             Button { router.addMusic(items: [track.item]) } label: { Label("Who Put You On?", systemImage: "person.crop.circle.badge.plus") }
         }
         Button { music.open(track.item) } label: { Label("Open in \(music.activeService?.displayName ?? "Music")", systemImage: "arrow.up.forward.app") }
@@ -479,6 +481,7 @@ struct MixDetailView: View {
                 guard var m = library.mix(mix.id) else { return }
                 m.tracks = fresh.tracks
                 m.tasteMatch = fresh.tasteMatch ?? m.tasteMatch
+                if case .blend = m.purpose { m.bridgeSong = fresh.bridgeSong ?? m.bridgeSong ?? fresh.tracks.first?.item }
                 m.updatedAt = .now
                 withAnimation(reduceMotion ? .easeInOut(duration: 0.25) : Theme.Motion.delight) { library.upsertMix(m) }
                 Haptics.success()

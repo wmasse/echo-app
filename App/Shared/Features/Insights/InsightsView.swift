@@ -276,22 +276,30 @@ struct InsightsView: View {
                 VStack(spacing: Theme.Space.xxs) {
                     ForEach(Array(oldest)) { pick in
                         let friends = library.friends(pick.friendIDs)
-                        Button { music.play([pick.item], router: router) } label: {
-                            HStack(spacing: Theme.Space.s) {
-                                ArtworkView(pick.item, size: 44)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(pick.item.name).font(Theme.Typography.body.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1)
-                                    Text("from \(friends.first?.firstName ?? "a friend") · waiting \(pick.addedAt.waitingText)")
-                                        .font(Theme.Typography.caption).foregroundStyle(Theme.inkSecondary)
+                        HStack(spacing: Theme.Space.xs) {
+                            Button { router.open(.pick(pick.id)) } label: {
+                                HStack(spacing: Theme.Space.s) {
+                                    ArtworkView(pick.item, size: 44)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(pick.item.name).font(Theme.Typography.body.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                                        Text("from \(friends.first?.firstName ?? "a friend") · waiting \(pick.addedAt.waitingText)")
+                                            .font(Theme.Typography.caption).foregroundStyle(Theme.inkSecondary)
+                                    }
+                                    Spacer(minLength: 0)
                                 }
-                                Spacer()
-                                Image(systemName: "play.circle").font(.system(size: 22)).foregroundStyle(Theme.accent)
+                                .padding(.vertical, 2)
+                                .contentShape(Rectangle())
                             }
-                            .padding(.vertical, 2)
-                            .contentShape(Rectangle())
+                            .buttonStyle(TactileStyle(radius: 12))
+                            .accessibilityLabel("\(pick.item.name), from \(friends.first?.firstName ?? "a friend"), waiting \(pick.addedAt.waitingText)")
+                            .accessibilityHint("Opens the pick")
+                            Button { music.play([pick.item], router: router) } label: {
+                                Image(systemName: "play.circle").font(.system(size: 22)).foregroundStyle(Theme.accent)
+                                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(PressSinkStyle())
+                            .accessibilityLabel("Play \(pick.item.name)")
                         }
-                        .buttonStyle(TactileStyle(radius: 12))
-                        .accessibilityLabel("Play \(pick.item.name), from \(friends.first?.firstName ?? "a friend"), waiting \(pick.addedAt.waitingText)")
                     }
                 }
             }
