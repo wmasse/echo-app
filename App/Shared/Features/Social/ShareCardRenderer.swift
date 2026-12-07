@@ -32,7 +32,7 @@ struct ShareCardImage: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { $0.png }
-            .suggestedFileName("Spotifriend.png")
+            .suggestedFileName("Echo.png")
     }
 }
 
@@ -149,7 +149,7 @@ private struct ShareCardView: View {
                 }
             }
             .frame(width: 6 * u, height: 6 * u)
-            Text("Spotifriend").font(.system(size: 3.4 * u, weight: .semibold))
+            Text("Echo").font(.system(size: 3.4 * u, weight: .semibold))
         }
         .foregroundStyle(.white.opacity(0.85))
     }

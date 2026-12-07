@@ -194,7 +194,7 @@ public struct PublicMusicResolver: Sendable {
         var req = URLRequest(url: url, timeoutInterval: 8)
         req.setValue(accept, forHTTPHeaderField: "Accept")
         // Spotify serves og: tags to link-preview bots; identify as one.
-        req.setValue("Mozilla/5.0 (compatible; Spotifriend/2.0; +https://myechosounds.com)", forHTTPHeaderField: "User-Agent")
+        req.setValue("Mozilla/5.0 (compatible; Echo/2.0; +https://myechosounds.com)", forHTTPHeaderField: "User-Agent")
         guard let (data, resp) = try? await session.data(for: req),
               let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
         return data
@@ -204,7 +204,7 @@ public struct PublicMusicResolver: Sendable {
     func expand(_ url: URL) async -> URL? {
         var req = URLRequest(url: url, timeoutInterval: 8)
         req.httpMethod = "GET"
-        req.setValue("Mozilla/5.0 (compatible; Spotifriend/2.0)", forHTTPHeaderField: "User-Agent")
+        req.setValue("Mozilla/5.0 (compatible; Echo/2.0)", forHTTPHeaderField: "User-Agent")
         guard let (data, resp) = try? await session.data(for: req) else { return nil }
         if let final = resp.url, MusicLinks.spotifyReference(final) != nil { return final }
         // spotify.link answers with an HTML page that links the canonical URL.

@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import SFCore
 import SFSocial
 
-/// Share → Spotifriend: share a song from Spotify, Apple Music, Safari or Messages, say who put you on,
+/// Share → Echo: share a song from Spotify, Apple Music, Safari or Messages, say who put you on,
 /// and it's saved straight into the shared library (App Group), no app launch needed.
 final class ShareViewController: UIViewController {
     private let model = ShareModel()

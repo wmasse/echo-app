@@ -94,9 +94,9 @@ struct InviteSheet: View {
 
     private var actions: some View {
         HStack(spacing: Theme.Space.xs) {
-            ShareLink(item: link, subject: Text("Add me on Spotifriend"),
-                      message: Text("Add me on Spotifriend so we can swap songs:"),
-                      preview: SharePreview("Add \(profile.shareName) on Spotifriend", image: card?.image ?? Image(systemName: "person.crop.circle.badge.plus"))) {
+            ShareLink(item: link, subject: Text("Add me on Echo"),
+                      message: Text("Add me on Echo so we can swap songs:"),
+                      preview: SharePreview("Add \(profile.shareName) on Echo", image: card?.image ?? Image(systemName: "person.crop.circle.badge.plus"))) {
                 Label("Share invite", systemImage: "square.and.arrow.up")
             }
             .buttonStyle(.inline(Theme.accent, prominent: true))

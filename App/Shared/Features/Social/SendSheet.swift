@@ -141,7 +141,7 @@ struct SendSheet: View {
                     .foregroundStyle(isOn ? Theme.ink : Theme.inkSecondary).lineLimit(1)
                 if f.isLinked {
                     Image(systemName: "dot.radiowaves.up.forward").font(.system(size: 9)).foregroundStyle(Theme.inkTertiary)
-                        .accessibilityLabel("On Spotifriend")
+                        .accessibilityLabel("On Echo")
                 }
             }
             .frame(width: 68)
@@ -178,7 +178,7 @@ struct SendSheet: View {
                 .buttonStyle(.inline(Theme.accent, prominent: true))
                 .disabled(sendingOnline)
                 if linkedChosen.count < chosen.count {
-                    Text("\(chosen.filter { !$0.isLinked }.map(\.firstName).formatted(.list(type: .and))) aren't on Spotifriend yet — share the link with them too.")
+                    Text("\(chosen.filter { !$0.isLinked }.map(\.firstName).formatted(.list(type: .and))) aren't on Echo yet — share the link with them too.")
                         .font(Theme.Typography.caption).foregroundStyle(Theme.inkSecondary)
                 }
             }
@@ -328,7 +328,7 @@ struct MessageComposer: UIViewControllerRepresentable {
         vc.recipients = draft.recipients
         vc.body = draft.body
         if let image = draft.image, MFMessageComposeViewController.canSendAttachments() {
-            vc.addAttachmentData(image, typeIdentifier: "public.png", filename: "Spotifriend.png")
+            vc.addAttachmentData(image, typeIdentifier: "public.png", filename: "Echo.png")
         }
         return vc
     }

@@ -22,7 +22,7 @@ public enum SocialError: LocalizedError, Equatable, Sendable {
         case .noHandle: "Choose a handle first, so friends can find you."
         case .invalidHandle: "Handles are 3–24 letters, numbers, dots or underscores."
         case .handleTaken(let h): "@\(h) is taken. Try another."
-        case .unknownHandle(let h): "There's no one called @\(h) on Spotifriend yet. Send them a link instead."
+        case .unknownHandle(let h): "There's no one called @\(h) on Echo yet. Send them a link instead."
         case .senderHasNoHandle: "This pick came by link, so there's no one online to react to. Reply in your chat instead."
         case .server(let m): m
         }
@@ -176,7 +176,7 @@ struct SocialCloud: @unchecked Sendable {
             subscriptionID: "inbox.\(handle)", options: [.firesOnRecordCreation])
         let info = CKSubscription.NotificationInfo()
         info.title = "New from a friend"
-        info.alertBody = "Someone put you on to something. Open Spotifriend to see it."
+        info.alertBody = "Someone put you on to something. Open Echo to see it."
         info.soundName = "default"
         info.shouldSendContentAvailable = true
         inbox.notificationInfo = info
