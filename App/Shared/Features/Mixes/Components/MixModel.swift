@@ -23,7 +23,7 @@ enum MixKind: String, CaseIterable, Identifiable, Hashable {
     /// One line under the picker that says what this kind of mix does.
     var explainer: String {
         switch self {
-        case .seeds: "Start from a few songs. Echo finds what sounds like them, in your library and beyond."
+        case .seeds: "Start from a few songs. We find what sounds like them, in your library and beyond."
         case .forFriend: "Built from what they love, so it lands when you send it."
         case .fromFriend: "A radio of everything they put you on to, and what sounds like it."
         case .blend: "Where your taste and theirs overlap, with the song that brings you together."
@@ -227,7 +227,7 @@ extension Date {
     var waitingText: String {
         let days = max(0, Calendar.current.dateComponents([.day], from: self, to: .now).day ?? 0)
         switch days {
-        case 0: return "today"
+        case 0: return "a few hours"
         case 1: return "1 day"
         case ..<14: return "\(days) days"
         case ..<60: return "\(days / 7) weeks"

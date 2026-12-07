@@ -51,6 +51,15 @@ struct MixDetailView: View {
                 .moveDisabled(true)
                 .deleteDisabled(true)
 
+            if let bridge = bridgeSong(mix) {
+                bridgeLine(bridge)
+                    .listRowInsets(EdgeInsets(top: Theme.Space.m, leading: Theme.Space.page - 4, bottom: Theme.Space.xs, trailing: Theme.Space.page - 4))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .moveDisabled(true)
+                    .deleteDisabled(true)
+            }
+
             if mix.tracks.isEmpty {
                 Text("No songs yet. Regenerate to try again with the same seeds.")
                     .font(Theme.Typography.meta).foregroundStyle(Theme.inkSecondary)
@@ -82,13 +91,18 @@ struct MixDetailView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(AmbientBackground(mix.tint, intensity: 0.4))
+        .background(Theme.ground.ignoresSafeArea())
+        .ignoresSafeArea(edges: .top)
         #if os(iOS)
         .environment(\.editMode, $editMode)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         #endif
         .navigationTitle(mix.title)
+        .toolbar(removing: .title)
+        #if os(iOS)
         .toolbar { toolbar(mix) }
+        #endif
         .confirmationDialog("Delete “\(mix.title)”?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Mix", role: .destructive) { delete(mix) }
         } message: {
@@ -97,63 +111,75 @@ struct MixDetailView: View {
         .sensoryFeedback(.selection, trigger: mix.tracks.map(\.id))
     }
 
-    // MARK: Hero
+    // MARK: Hero (full-bleed art, white type on a scrim, actions on one glass strip)
 
-    private func hero(_ mix: Mix, friends: [Friend]) -> some View {
-        let bridge: MusicItem? = {
-            if case .blend(let ids) = mix.purpose { return echo.blendMatch(friendIDs: ids, library: library)?.bridgeSong }
-            return nil
-        }()
-        return VStack(spacing: Theme.Space.m) {
-            ZStack {
-                MixCover(mix: mix, size: 230, glow: true, feature: bridge)
-                    .opacity(regenerating ? 0.25 : 1)
-                    .blur(radius: regenerating ? 6 : 0)
-                if regenerating {
-                    EchoRings(color: mix.tint, isAnimating: !reduceMotion, rings: 5).frame(width: 220, height: 220)
-                        .transition(.opacity)
-                }
-            }
-            .animation(Theme.Motion.smooth, value: regenerating)
-            .padding(.top, Theme.Space.s)
-
-            VStack(spacing: Theme.Space.xs) {
-                Text(mix.title)
-                    .font(.system(.largeTitle, design: .serif).weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                purposeLine(mix, friends: friends)
-                Text([mix.countText, mix.durationText].compactMap { $0 }.joined(separator: " · "))
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.inkTertiary)
-                if regenerating {
-                    Text(echo.progress?.phase ?? "Listening again…")
-                        .font(Theme.Typography.meta).foregroundStyle(Theme.inkSecondary)
-                        .transition(.opacity)
-                }
-            }
-            .padding(.horizontal, Theme.Space.page)
-
-            if case .blend = mix.purpose, let bridge {
-                bridgeLine(bridge)
-            }
-
-            actions(mix, friends: friends)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, Theme.Space.m)
+    private func bridgeSong(_ mix: Mix) -> MusicItem? {
+        if case .blend(let ids) = mix.purpose { return echo.blendMatch(friendIDs: ids, library: library)?.bridgeSong }
+        return nil
     }
 
-    private func purposeLine(_ mix: Mix, friends: [Friend]) -> some View {
+    private func hero(_ mix: Mix, friends: [Friend]) -> some View {
+        let bridge = bridgeSong(mix)
+        return ZStack(alignment: .bottomLeading) {
+            HeroArt(items: bridge.map { [$0] } ?? Array(mix.tracks.prefix(4).map(\.item)), fallback: mix.tint)
+                .blur(radius: regenerating ? 10 : 0)
+            HeroScrim()
+            if regenerating {
+                EchoRings(color: .white, isAnimating: !reduceMotion, rings: 5)
+                    .frame(width: 200, height: 200)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.opacity)
+            }
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text(eyebrow(mix, friends: friends))
+                    .font(Theme.Typography.eyebrow)
+                    .tracking(0.6)
+                    .foregroundStyle(.white.opacity(0.85))
+                Text(mix.title)
+                    .font(.system(size: 40, weight: .heavy))
+                    .tracking(-1)
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                    .accessibilityAddTraits(.isHeader)
+                heroLine(mix, friends: friends)
+                actions(mix, friends: friends)
+                    .padding(.top, Theme.Space.xs)
+            }
+            .padding(.horizontal, Theme.Space.page)
+            .padding(.bottom, Theme.Space.l)
+        }
+        .frame(maxWidth: .infinity)
+        .containerRelativeFrame(.vertical) { h, _ in max(340, h * 0.45) }
+        .clipped()
+        .animation(Theme.Motion.smooth, value: regenerating)
+    }
+
+    /// "FOR MAYA", "MAYA × YOU · 72% MATCH", "MAYA RADIO", "YOUR MIX".
+    private func eyebrow(_ mix: Mix, friends: [Friend]) -> String {
+        let names = friends.map(\.firstName)
+        let text: String
+        switch mix.purpose {
+        case .seeds: text = mix.seeds.first.map { "Mix · from \($0.name)" } ?? "Mix"
+        case .forFriend: text = "For \(names.first ?? "a friend")"
+        case .fromFriend: text = "Radio · from \(names.first ?? "a friend")’s picks"
+        case .blend:
+            let who = names.count <= 2 ? names.joined(separator: " & ") : "\(names[0]) & \(names.count - 1) more"
+            text = "\(who) × You" + (mix.tasteMatch.map { " · \($0)% match" } ?? "")
+        }
+        return text.uppercased()
+    }
+
+    private func heroLine(_ mix: Mix, friends: [Friend]) -> some View {
         HStack(spacing: Theme.Space.xs) {
             if !friends.isEmpty { AvatarStack(friends, size: 22) }
-            Text(mix.purpose.line(friends: friends))
+            Text(regenerating ? (echo.progress?.phase ?? "Listening again…")
+                 : [friends.isEmpty ? nil : friends.map(\.firstName).formatted(.list(type: .and)), mix.countText, mix.durationText]
+                    .compactMap { $0 }.joined(separator: " · "))
                 .font(Theme.Typography.meta.weight(.medium))
-                .foregroundStyle(Theme.inkSecondary)
-            if let match = mix.tasteMatch {
-                Text("· \(match)% match").font(Theme.Typography.meta.weight(.medium)).foregroundStyle(Theme.inkSecondary)
-            }
+                .foregroundStyle(.white.opacity(0.85))
+                .lineLimit(1)
+                .contentTransition(.opacity)
         }
         .accessibilityElement(children: .combine)
     }
@@ -161,45 +187,46 @@ struct MixDetailView: View {
     private func bridgeLine(_ bridge: MusicItem) -> some View {
         Button { music.play([bridge], router: router) } label: {
             HStack(spacing: Theme.Space.s) {
-                ArtworkView(bridge, size: 40)
+                ArtworkView(bridge, size: 44)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("The song that brings you together").font(Theme.Typography.caption).foregroundStyle(Theme.inkSecondary)
                     Text("\(bridge.name) · \(bridge.primaryArtist)").font(Theme.Typography.meta.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                 }
-                Image(systemName: "play.fill").font(.caption).foregroundStyle(Theme.accent)
+                Spacer(minLength: 0)
+                Image(systemName: "play.circle").font(.system(size: 22)).foregroundStyle(Theme.accent)
             }
-            .padding(.horizontal, Theme.Space.xs)
+            .padding(.vertical, Theme.Space.xxs)
         }
         .buttonStyle(TactileStyle(radius: 14))
         .accessibilityLabel("Play the song that brings you together, \(bridge.name)")
     }
 
-    // MARK: Actions
+    // MARK: Actions (one glass strip of white words)
 
     private func actions(_ mix: Mix, friends: [Friend]) -> some View {
-        HStack(spacing: Theme.Space.xxs) {
+        GlassActionStrip {
             Button { music.play(mix.tracks.map(\.item), router: router) } label: {
-                Label("Play", systemImage: "play.fill")
+                Text("Play").fontWeight(.semibold)
             }
-            .buttonStyle(.inline(Theme.accent, prominent: true))
             .disabled(mix.tracks.isEmpty)
-
+            .accessibilityLabel("Play all")
+            StripDivider()
             saveButton(mix)
+            StripDivider()
             shareButton(mix, friends: friends)
+            StripDivider()
+            moreMenu(mix)
         }
-        .labelStyle(.titleAndIcon)
-        .padding(.horizontal, Theme.Space.page)
+        .fixedSize()
     }
 
     @ViewBuilder private func saveButton(_ mix: Mix) -> some View {
         let services = music.connectedServices
         if services.isEmpty {
-            Button { router.showConnect = true } label: { Label("Save", systemImage: "plus.circle") }
-                .buttonStyle(.inline)
+            Button { router.showConnect = true } label: { Text("Save") }
                 .accessibilityHint("Connect Spotify or Apple Music to save this as a playlist")
         } else if services.count == 1, let service = services.first {
             Button { save(mix, to: service) } label: { saveLabel(mix, service: service) }
-                .buttonStyle(.inline)
                 .disabled(saving != nil)
         } else {
             Menu {
@@ -210,10 +237,9 @@ struct MixDetailView: View {
                     }
                 }
             } label: {
-                Label(mix.playlistIDs.isEmpty ? "Save" : "Saved", systemImage: mix.playlistIDs.isEmpty ? "plus.circle" : "checkmark.circle")
+                Text(mix.playlistIDs.isEmpty ? "Save" : "Saved ✓")
             }
             .menuStyle(.button)
-            .buttonStyle(.inline)
             .menuIndicator(.hidden)
             .fixedSize()
         }
@@ -222,11 +248,14 @@ struct MixDetailView: View {
     private func saveLabel(_ mix: Mix, service: MusicService) -> some View {
         Group {
             if saving == service {
-                Label { Text("Saving…") } icon: { ProgressView().controlSize(.small) }
+                Text("Saving…")
             } else if mix.playlistIDs[service] != nil {
-                Label("Saved", systemImage: "checkmark.circle")
+                Text("Saved ✓")
             } else {
-                Label("Save", systemImage: "plus.circle")
+                ViewThatFits {
+                    Text("Save to \(service.displayName)")
+                    Text("Save")
+                }
             }
         }
         .accessibilityLabel(mix.playlistIDs[service] != nil ? "Update the \(service.displayName) playlist" : "Save to \(service.displayName)")
@@ -235,45 +264,58 @@ struct MixDetailView: View {
     @ViewBuilder private func shareButton(_ mix: Mix, friends: [Friend]) -> some View {
         if case .forFriend(let id) = mix.purpose, let friend = library.friend(id), let item = mix.playlistItem {
             Button { router.sendRequest = SendRequest(item: item, friendIDs: [id]) } label: {
-                Label("Send to \(friend.firstName)", systemImage: "paperplane")
+                Text("Send to \(friend.firstName)")
             }
-            .buttonStyle(.inline)
         } else {
             ShareLink(item: shareURL(mix), subject: Text(mix.title), message: Text(shareMessage(mix))) {
-                Label("Share", systemImage: "square.and.arrow.up")
+                Text("Share")
             }
-            .buttonStyle(.inline)
         }
     }
 
+    private func moreMenu(_ mix: Mix) -> some View {
+        Menu {
+            Button { regenerate(mix) } label: { Label("Regenerate", systemImage: "arrow.clockwise") }
+                .disabled(regenerating)
+            #if os(iOS)
+            Button {
+                Haptics.tap()
+                withAnimation(Theme.Motion.smooth) { editMode = .active }
+            } label: { Label("Reorder & Remove", systemImage: "arrow.up.arrow.down") }
+            #endif
+            Button {
+                router.mixRequest = MixRequest(purpose: mix.purpose, seeds: mix.seeds)
+            } label: { Label("New Mix Like This…", systemImage: "dial.medium") }
+            if case .forFriend(let id) = mix.purpose, mix.playlistItem == nil, let f = library.friend(id) {
+                Text("Save it to send it to \(f.firstName)")
+            }
+            Divider()
+            Button(role: .destructive) { confirmDelete = true } label: { Label("Delete Mix", systemImage: "trash") }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .bold))
+                .frame(width: 28, height: 28)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("More")
+    }
+
+    #if os(iOS)
     @ToolbarContentBuilder
     private func toolbar(_ mix: Mix) -> some ToolbarContent {
-        #if os(iOS)
-        ToolbarItem(placement: .primaryAction) {
-            Button(isEditing ? "Done" : "Edit") {
-                Haptics.tap()
-                withAnimation(Theme.Motion.smooth) { editMode = isEditing ? .inactive : .active }
-            }
-            .fontWeight(isEditing ? .semibold : .regular)
-        }
-        #endif
-        ToolbarItem(placement: .primaryAction) {
-            Menu {
-                Button { regenerate(mix) } label: { Label("Regenerate", systemImage: "arrow.clockwise") }
-                    .disabled(regenerating)
-                Button {
-                    router.mixRequest = MixRequest(purpose: mix.purpose, seeds: mix.seeds)
-                } label: { Label("New Mix Like This…", systemImage: "dial.medium") }
-                if case .forFriend(let id) = mix.purpose, mix.playlistItem == nil, let f = library.friend(id) {
-                    Text("Save it first to send it to \(f.firstName)")
+        if isEditing {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") {
+                    Haptics.tap()
+                    withAnimation(Theme.Motion.smooth) { editMode = .inactive }
                 }
-                Divider()
-                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete Mix", systemImage: "trash") }
-            } label: {
-                Label("More", systemImage: "ellipsis")
+                .fontWeight(.semibold)
             }
         }
     }
+    #endif
 
     // MARK: Track rows
 
@@ -456,7 +498,7 @@ struct MixDetailView: View {
                 let friends = library.friends(mix.purpose.friendIDs)
                 let ref = try await music.savePlaylist(
                     existingID: mix.playlistIDs[service], name: mix.title,
-                    description: "\(mix.purpose.line(friends: friends)). Made with Spotifriend.",
+                    description: "\(mix.purpose.line(friends: friends)). Made with Echo.",
                     items: mix.tracks.map(\.item), on: service)
                 guard var m = library.mix(mix.id) else { return }
                 let wasSaved = m.playlistIDs[service] != nil

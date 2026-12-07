@@ -198,7 +198,7 @@ struct MenuBarPanel: View {
 
     private var footer: some View {
         HStack {
-            Button { open {} } label: { Label("Open Spotifriend", systemImage: "macwindow") }
+            Button { open {} } label: { Label("Open Echo", systemImage: "macwindow") }
                 .buttonStyle(.inline)
                 .padding(.leading, -10)
                 .keyboardShortcut("o")

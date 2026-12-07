@@ -9,7 +9,12 @@ struct MixesHomeView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let columns = [GridItem(.adaptive(minimum: 156, maximum: 220), spacing: Theme.Space.m, alignment: .top)]
+    #if os(iOS)
+    private let columns = [GridItem(.flexible(), spacing: Theme.Space.m, alignment: .top),
+                           GridItem(.flexible(), spacing: Theme.Space.m, alignment: .top)]
+    #else
+    private let columns = [GridItem(.adaptive(minimum: 160, maximum: 240), spacing: Theme.Space.l, alignment: .top)]
+    #endif
 
     var body: some View {
         ScrollView {
@@ -37,40 +42,81 @@ struct MixesHomeView: View {
         }
     }
 
-    // MARK: Hero
+    // MARK: Hero (art-forward: a wall of your friends' picks, the Echo rings, white type on a scrim)
+
+    private var heroArt: [MusicItem] {
+        var seen = Set<URL>()
+        let pool = (library.mixes.flatMap { $0.tracks.map(\.item) } + library.loved.map(\.item) + library.picks.map(\.item))
+        return pool.filter { item in item.artworkURL.map { seen.insert($0).inserted } ?? false }.prefix(6).map { $0 }
+    }
 
     private var hero: some View {
-        Button {
+        let art = heroArt
+        return Button {
             Haptics.tap()
             router.mixRequest = MixRequest()
         } label: {
-            HStack(spacing: Theme.Space.l) {
-                EchoRings(color: Theme.accent, isAnimating: !reduceMotion, rings: 4)
-                    .frame(width: 92, height: 92)
+            ZStack(alignment: .bottomLeading) {
+                heroWall(art)
+                HeroScrim()
+                EchoRings(color: .white, isAnimating: !reduceMotion, rings: 4)
+                    .frame(width: 120, height: 120)
+                    .opacity(0.9)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(Theme.Space.m)
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text("Make a mix")
-                        .font(.system(.title, design: .serif).weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                    Text("Start from a song or two, a friend, or both of you.")
+                        .font(.system(size: 36, weight: .heavy))
+                        .tracking(-1)
+                        .foregroundStyle(.white)
+                    Text("From a song or two, for a friend, or a blend of you both.")
                         .font(Theme.Typography.meta)
-                        .foregroundStyle(Theme.inkSecondary)
+                        .foregroundStyle(.white.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 4) {
                         Text("Open the studio")
                         Image(systemName: "arrow.right")
                     }
                     .font(Theme.Typography.meta.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-                    .padding(.top, 2)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, Theme.Space.s)
+                    .frame(height: 36)
+                    .glassEffect(.regular, in: Capsule())
+                    .environment(\.colorScheme, .dark)
+                    .padding(.top, Theme.Space.xs)
                 }
-                Spacer(minLength: 0)
+                .padding(Theme.Space.l)
             }
-            .padding(.vertical, Theme.Space.xs)
+            .frame(height: 260)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         }
         .buttonStyle(.tactile)
         .padding(.horizontal, Theme.Space.page)
         .accessibilityLabel("Make a mix")
-        .accessibilityHint("Start from a song or two, a friend, or both of you")
+        .accessibilityHint("From a song or two, for a friend, or a blend of you both")
+    }
+
+    /// Up to six covers in a loose wall; with none, the Echo colour field.
+    private func heroWall(_ art: [MusicItem]) -> some View {
+        GeometryReader { geo in
+            if art.count >= 3 {
+                let cols = art.count >= 6 ? 3 : (art.count >= 4 ? 2 : art.count)
+                let rows = art.count >= 4 ? 2 : 1
+                let items = Array(art.prefix(cols * rows))
+                let w = geo.size.width / CGFloat(cols), h = geo.size.height / CGFloat(rows)
+                VStack(spacing: 0) {
+                    ForEach(0..<rows, id: \.self) { r in
+                        HStack(spacing: 0) {
+                            ForEach(0..<cols, id: \.self) { c in
+                                HeroArt(items: [items[r * cols + c]], fallback: Theme.accent).frame(width: w, height: h)
+                            }
+                        }
+                    }
+                }
+            } else {
+                HeroArt(items: Array(art.prefix(1)), fallback: Theme.accent)
+            }
+        }
     }
 
     // MARK: Quick starts
@@ -92,7 +138,7 @@ struct MixesHomeView: View {
         }
         let loved = library.loved.map(\.item).filter { $0.kind == .track }
         if !loved.isEmpty {
-            out.append(.init(id: "loved", title: "From your loved picks", detail: "\(loved.count) songs friends got right",
+            out.append(.init(id: "loved", title: "Loved picks", detail: "\(loved.count) songs friends got right",
                              art: .mosaic(Array(loved.prefix(4))), request: MixRequest(seeds: Array(loved.prefix(5)))))
         }
         for f in library.sortedFriends.filter(\.isPinned).prefix(4) {
@@ -162,11 +208,13 @@ struct MixesHomeView: View {
             Text(start.title)
                 .font(Theme.Typography.headline)
                 .foregroundStyle(Theme.ink)
-                .lineLimit(1)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             Text(start.detail)
                 .font(Theme.Typography.caption)
                 .foregroundStyle(Theme.inkSecondary)
-                .lineLimit(1)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(width: side, alignment: .leading)
     }
@@ -194,7 +242,7 @@ struct MixesHomeView: View {
             LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.xl) {
                 ForEach(mixes) { mix in
                     NavigationLink(value: Destination.mix(mix.id)) {
-                        MixTile(mix: mix, side: 156)
+                        MixTile(mix: mix)
                     }
                     .buttonStyle(.tactile)
                     .contextMenu {

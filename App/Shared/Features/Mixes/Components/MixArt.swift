@@ -12,8 +12,9 @@ struct MixCover: View {
     var glow: Bool = false
     /// A single piece of art to show instead of the mosaic (e.g. a blend's bridge song).
     var feature: MusicItem?
+    var cornerRadius: CGFloat?
 
-    private var radius: CGFloat { size >= 120 ? Theme.Radius.artLarge : Theme.Radius.art }
+    private var radius: CGFloat { cornerRadius ?? (size >= 120 ? Theme.Radius.artLarge : Theme.Radius.art) }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -150,43 +151,127 @@ struct EchoScoreMark: View {
                 .foregroundStyle(Theme.inkTertiary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Echo score \(score)")
+        .accessibilityLabel("Match score \(score)")
     }
 }
 
 // MARK: - Mix tile (grids)
 
+/// A grid tile: square cover filling the column (12pt continuous corners), title, one line under it.
 struct MixTile: View {
     let mix: Mix
-    var side: CGFloat = 160
     @Environment(LibraryStore.self) private var library
 
     var body: some View {
         let friends = library.friends(mix.purpose.friendIDs)
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            MixCover(mix: mix, size: side)
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    GeometryReader { geo in
+                        MixCover(mix: mix, size: geo.size.width, cornerRadius: 12)
+                    }
+                }
                 .overlay(alignment: .bottomLeading) {
                     if !friends.isEmpty {
                         AvatarStack(friends, size: 24).padding(Theme.Space.xs)
                     }
                 }
-            Text(mix.title)
-                .font(.system(.headline, design: .serif))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-            Text(subtitle(friends))
-                .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.inkSecondary)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(mix.title)
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Text(subtitle(friends))
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.inkSecondary)
+                    .lineLimit(1)
+            }
         }
-        .frame(width: side, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(mix.title). \(mix.purpose.line(friends: friends)). \(mix.countText)")
     }
 
     private func subtitle(_ friends: [Friend]) -> String {
         if let match = mix.tasteMatch, case .blend = mix.purpose { return "\(match)% match · \(mix.countText)" }
-        return mix.countText
+        if friends.isEmpty { return mix.countText }
+        return "\(mix.purpose.line(friends: friends)) · \(mix.countText)"
+    }
+}
+
+// MARK: - Full-bleed hero art
+
+/// Artwork that fills whatever frame it's given (not square): one piece, or a 2×2 mosaic.
+struct HeroArt: View {
+    let items: [MusicItem]
+    var fallback: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            Group {
+                if items.count >= 4 {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 0) { fill(items[0]); fill(items[1]) }
+                        HStack(spacing: 0) { fill(items[2]); fill(items[3]) }
+                    }
+                } else if let first = items.first {
+                    fill(first)
+                } else {
+                    ZStack {
+                        fallback.opacity(0.5)
+                        EchoRings(color: .white.opacity(0.6), isAnimating: false, rings: 4).padding(h * 0.2)
+                    }
+                }
+            }
+            .frame(width: w, height: h)
+            .clipped()
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func fill(_ item: MusicItem) -> some View {
+        AsyncImage(url: item.artworkURL, transaction: Transaction(animation: Theme.Motion.smooth)) { phase in
+            if case .success(let image) = phase {
+                image.resizable().scaledToFill()
+            } else {
+                item.tint.opacity(0.6)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+    }
+}
+
+/// The scrim that lets white type sit on any artwork.
+struct HeroScrim: View {
+    var body: some View {
+        LinearGradient(stops: [.init(color: .black.opacity(0.0), location: 0.15),
+                               .init(color: .black.opacity(0.42), location: 0.5),
+                               .init(color: .black.opacity(0.72), location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+            .accessibilityHidden(true)
+    }
+}
+
+/// One translucent glass capsule holding a hero's actions as white words, with thin dividers between them.
+struct GlassActionStrip<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        HStack(spacing: 0) { content() }
+            .labelStyle(.titleOnly)
+            .buttonStyle(.inline(.white))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 4)
+            .frame(height: 44)
+            .glassEffect(.regular, in: Capsule())
+            .environment(\.colorScheme, .dark)
+    }
+}
+
+/// A hairline between words on the glass strip.
+struct StripDivider: View {
+    var body: some View {
+        Rectangle().fill(.white.opacity(0.3)).frame(width: 1, height: 16).accessibilityHidden(true)
     }
 }

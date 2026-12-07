@@ -113,7 +113,7 @@ struct SeedPicker: View {
 
     @ViewBuilder private var chips: some View {
         if seeds.isEmpty {
-            Text("Pick one to five songs. Echo listens for what sounds like them.")
+            Text("Pick one to five songs. We’ll listen for what sounds like them.")
                 .font(Theme.Typography.quote)
                 .foregroundStyle(Theme.inkSecondary)
                 .padding(.horizontal, Theme.Space.page)

@@ -27,18 +27,24 @@ struct TextSegments<Value: Hashable>: View {
     }
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Theme.Space.l) {
-                ForEach(options, id: \.self) { option in
-                    segment(option)
-                }
-            }
-            .padding(.horizontal, inset)
+        // Sit on one line when it fits (every choice visible); scroll only at large Dynamic Type sizes.
+        ViewThatFits(in: .horizontal) {
+            row.padding(.horizontal, inset).frame(maxWidth: .infinity, alignment: .leading)
+            ScrollView(.horizontal) { row.padding(.horizontal, inset) }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
         }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityTitle)
+    }
+
+    private var row: some View {
+        HStack(spacing: Theme.Space.m) {
+            ForEach(options, id: \.self) { option in
+                segment(option)
+            }
+        }
+        .fixedSize()
     }
 
     private func segment(_ option: Value) -> some View {

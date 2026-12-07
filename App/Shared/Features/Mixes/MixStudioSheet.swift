@@ -53,9 +53,9 @@ struct MixStudioSheet: View {
             ZStack {
                 switch phase {
                 case .editing:
-                    editor.transition(.opacity)
+                    editor.transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.12))))
                 case .building, .landed:
-                    building.transition(.opacity)
+                    building.transition(.asymmetric(insertion: .opacity.animation(.easeIn(duration: 0.25).delay(0.1)), removal: .opacity))
                 }
             }
             .background(AmbientBackground(tint, intensity: phase == .editing ? 0.22 : 0.4).animation(Theme.Motion.smooth, value: tint))
@@ -127,7 +127,7 @@ struct MixStudioSheet: View {
 
     private var purposeBlock: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            TextSegments("Who it’s for", options: MixKind.allCases, selection: $kind, font: Theme.Typography.title) { $0.label }
+            TextSegments("Who it’s for", options: MixKind.allCases, selection: $kind, font: .system(.title3, weight: .semibold)) { $0.label }
             Text(kind.explainer)
                 .font(Theme.Typography.meta)
                 .foregroundStyle(Theme.inkSecondary)
