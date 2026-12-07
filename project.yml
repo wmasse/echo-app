@@ -1,0 +1,183 @@
+# Generate the Xcode project with:  xcodegen generate
+# Owned by the shell session after the initial version (ask the lead before adding targets).
+name: Spotifriend
+options:
+  bundleIdPrefix: app.spotifriend
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+packages:
+  SpotifriendKit:
+    path: Packages/SpotifriendKit
+settings:
+  base:
+    DEVELOPMENT_TEAM: $(DEVELOPMENT_TEAM)
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SF_SPOTIFY_CLIENT_ID: $(SPOTIFY_CLIENT_ID)
+    SF_LASTFM_KEY: $(LASTFM_API_KEY)
+
+targets:
+  SpotifriendiOS:
+    type: application
+    platform: iOS
+    sources:
+      - App/Shared
+      - App/iOS
+      - Extensions/Intents
+    dependencies:
+      - package: SpotifriendKit
+        product: SFCore
+      - package: SpotifriendKit
+        product: SFDesign
+      - package: SpotifriendKit
+        product: SFProviders
+      - package: SpotifriendKit
+        product: SFEcho
+      - package: SpotifriendKit
+        product: SFSocial
+      - target: SpotifriendShare
+      - target: SpotifriendWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.spotifriend.ios
+        PRODUCT_NAME: Spotifriend
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: App/iOS/Spotifriend.entitlements
+    info:
+      path: App/iOS/Info.plist
+      properties:
+        CFBundleDisplayName: Spotifriend
+        UILaunchScreen: {}
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: true }
+        NSAppleMusicUsageDescription: Spotifriend plays songs your friends recommend and saves mixes to your Apple Music library.
+        NSContactsUsageDescription: Pick friends from your contacts so their name and photo come along.
+        SFSpotifyClientID: $(SF_SPOTIFY_CLIENT_ID)
+        SFLastFMKey: $(SF_LASTFM_KEY)
+        CFBundleURLTypes:
+          - CFBundleURLName: app.spotifriend
+            CFBundleURLSchemes: [spotifriend]
+        LSApplicationQueriesSchemes: [spotify, music]
+        UIBackgroundModes: [audio]
+    entitlements:
+      path: App/iOS/Spotifriend.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.spotifriend]
+
+  SpotifriendMac:
+    type: application
+    platform: macOS
+    sources:
+      - App/Shared
+      - App/macOS
+      - Extensions/Intents
+    dependencies:
+      - package: SpotifriendKit
+        product: SFCore
+      - package: SpotifriendKit
+        product: SFDesign
+      - package: SpotifriendKit
+        product: SFProviders
+      - package: SpotifriendKit
+        product: SFEcho
+      - package: SpotifriendKit
+        product: SFSocial
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.spotifriend.mac
+        PRODUCT_NAME: Spotifriend
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_ENTITLEMENTS: App/macOS/Spotifriend.entitlements
+    info:
+      path: App/macOS/Info.plist
+      properties:
+        CFBundleDisplayName: Spotifriend
+        LSApplicationCategoryType: public.app-category.music
+        NSAppleMusicUsageDescription: Spotifriend plays songs your friends recommend and saves mixes to your Apple Music library.
+        NSAppleEventsUsageDescription: Spotifriend reads what's playing in Spotify or Music so it can tell you who put you on to it.
+        NSContactsUsageDescription: Pick friends from your contacts so their name and photo come along.
+        SFSpotifyClientID: $(SF_SPOTIFY_CLIENT_ID)
+        SFLastFMKey: $(SF_LASTFM_KEY)
+        CFBundleURLTypes:
+          - CFBundleURLName: app.spotifriend
+            CFBundleURLSchemes: [spotifriend]
+    entitlements:
+      path: App/macOS/Spotifriend.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
+
+  SpotifriendShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Extensions/ShareExtension
+    dependencies:
+      - package: SpotifriendKit
+        product: SFCore
+      - package: SpotifriendKit
+        product: SFDesign
+      - package: SpotifriendKit
+        product: SFSocial
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.spotifriend.ios.share
+        PRODUCT_NAME: SpotifriendShare
+        CODE_SIGN_ENTITLEMENTS: Extensions/ShareExtension/Share.entitlements
+    info:
+      path: Extensions/ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Spotifriend
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 10
+              NSExtensionActivationSupportsText: true
+    entitlements:
+      path: Extensions/ShareExtension/Share.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.spotifriend]
+
+  SpotifriendWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Extensions/Widgets
+    dependencies:
+      - package: SpotifriendKit
+        product: SFCore
+      - package: SpotifriendKit
+        product: SFDesign
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.spotifriend.ios.widgets
+        PRODUCT_NAME: SpotifriendWidgets
+        CODE_SIGN_ENTITLEMENTS: Extensions/Widgets/Widgets.entitlements
+    info:
+      path: Extensions/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Spotifriend
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Extensions/Widgets/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.spotifriend]
+
+schemes:
+  SpotifriendiOS:
+    build: { targets: { SpotifriendiOS: all } }
+    run: { config: Debug }
+  SpotifriendMac:
+    build: { targets: { SpotifriendMac: all } }
+    run: { config: Debug }

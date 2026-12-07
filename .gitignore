@@ -1,0 +1,10 @@
+.DS_Store
+build/
+.build/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+.swiftpm/
+Config/Secrets.xcconfig
+Spotifriend/build/
+Spotifriend/.build/
