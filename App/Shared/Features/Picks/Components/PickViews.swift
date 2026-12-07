@@ -83,12 +83,11 @@ struct PickRowContent: View {
 
 /// A tappable pick row that opens the detail page, with the full context menu.
 struct PickRow: View {
-    @Environment(\.openPick) private var openPick
     let pick: Pick
     var showFriends = true
 
     var body: some View {
-        Button { openPick?(pick.id) } label: {
+        PickLink(pickID: pick.id) {
             PickRowContent(pick: pick, showFriends: showFriends)
         }
         .buttonStyle(TactileStyle(radius: 14))
@@ -101,14 +100,13 @@ struct PickRow: View {
 
 struct PickTile: View {
     @Environment(LibraryStore.self) private var library
-    @Environment(\.openPick) private var openPick
     let pick: Pick
     var size: CGFloat = 132
     var showFriend = true
 
     var body: some View {
         let friends = library.friends(pick.friendIDs)
-        Button { openPick?(pick.id) } label: {
+        PickLink(pickID: pick.id) {
             VStack(alignment: .leading, spacing: 6) {
                 ArtworkView(pick.item, size: size, radius: 12)
                     .overlay(alignment: .topTrailing) {

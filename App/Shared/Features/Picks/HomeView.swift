@@ -196,7 +196,6 @@ struct HomeView: View {
 struct WhoPutYouOn: View {
     @Environment(LibraryStore.self) private var library
     @Environment(AppRouter.self) private var router
-    @Environment(\.openPick) private var openPick
     let nowPlaying: NowPlaying
 
     var body: some View {
@@ -221,7 +220,7 @@ struct WhoPutYouOn: View {
                         .foregroundStyle(Theme.inkSecondary)
                         .lineLimit(1)
                     if let pick, !friends.isEmpty {
-                        Button { openPick?(pick.id) } label: {
+                        PickLink(pickID: pick.id) {
                             HStack(spacing: 6) {
                                 AvatarStack(friends, size: 18)
                                 Text("\(joinedNames(friends)) put you on to this")

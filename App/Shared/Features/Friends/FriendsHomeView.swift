@@ -64,7 +64,6 @@ struct FriendsHomeView: View {
         }
         #endif
         .sheet(isPresented: $showInvite) { InviteSheet() }
-        .pickDetailHost()
     }
 
     private var topActions: some View {

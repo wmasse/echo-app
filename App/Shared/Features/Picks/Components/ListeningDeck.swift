@@ -22,6 +22,8 @@ struct ListeningDeck: View {
     @FocusState private var focused: Bool
 
     private let threshold: CGFloat = 110
+    /// How far a card has to actually travel before a fast flick can send it.
+    private let minFlick: CGFloat = 32
 
     private var actions: PickActions { PickActions(library: library, music: music, router: router) }
 
@@ -104,10 +106,15 @@ struct ListeningDeck: View {
             .onEnded { value in
                 defer { axis = nil }
                 if !allowsVerticalSwipe, axis == .vertical { return }
-                let t = allowsVerticalSwipe ? value.predictedEndTranslation : CGSize(width: value.predictedEndTranslation.width, height: 0)
-                if t.width > threshold * 1.4 || value.translation.width > threshold { commit(.loved) }
-                else if t.width < -threshold * 1.4 || value.translation.width < -threshold { commit(.notForMe) }
-                else if allowsVerticalSwipe, t.height < -threshold * 1.4 || value.translation.height < -threshold { commit(.heard) }
+                // A flick counts by where it was headed, but only once the card has really moved:
+                // a quick, jittery tap can predict a long way from a few points.
+                let moved = value.translation
+                let p = value.predictedEndTranslation
+                let flickX = abs(moved.width) > minFlick ? p.width : 0
+                let flickY = allowsVerticalSwipe && -moved.height > minFlick ? p.height : 0
+                if flickX > threshold * 1.4 || moved.width > threshold { commit(.loved) }
+                else if flickX < -threshold * 1.4 || moved.width < -threshold { commit(.notForMe) }
+                else if allowsVerticalSwipe, flickY < -threshold * 1.4 || moved.height < -threshold { commit(.heard) }
                 else { withAnimation(Theme.Motion.smooth) { drag = .zero } }
             }
     }

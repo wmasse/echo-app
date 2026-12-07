@@ -146,51 +146,57 @@ struct PickGrid: View {
 
 struct PickGridTile: View {
     @Environment(LibraryStore.self) private var library
-    @Environment(\.openPick) private var openPick
     let pick: Pick
     var isSelecting = false
     var isSelected = false
     var onToggle: () -> Void = {}
 
     var body: some View {
-        Button {
-            if isSelecting { onToggle() } else { openPick?(pick.id) }
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                ArtTileImage(item: pick.item)
-                    .overlay(alignment: .topTrailing) {
-                        if let dot = pick.statusDotColor { StatusDot(color: dot).padding(6) }
-                    }
-                    .overlay(alignment: .bottomTrailing) {
-                        if isSelecting {
-                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                                .font(.system(size: 22, weight: .semibold))
-                                .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, isSelected ? Theme.accent : .black.opacity(0.25))
-                                .shadow(color: .black.opacity(0.3), radius: 3)
-                                .padding(6)
-                                .transition(.scale.combined(with: .opacity))
-                        }
-                    }
-                    .opacity(isSelecting && !isSelected ? 0.75 : 1)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(pick.item.name)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                    Text(pick.statusWord)
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.inkSecondary)
-                        .lineLimit(1)
-                }
+        Group {
+            // Selecting: a tap toggles. Otherwise the tile is a link to the pick.
+            if isSelecting {
+                Button(action: onToggle) { tile }
+            } else {
+                PickLink(pickID: pick.id) { tile }
             }
-            .contentShape(Rectangle())
         }
         .buttonStyle(TactileStyle(radius: 14, hoverFill: false))
         .contextMenu { PickMenuItems(pick: pick) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var tile: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ArtTileImage(item: pick.item)
+                .overlay(alignment: .topTrailing) {
+                    if let dot = pick.statusDotColor { StatusDot(color: dot).padding(6) }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if isSelecting {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: 22, weight: .semibold))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, isSelected ? Theme.accent : .black.opacity(0.25))
+                            .shadow(color: .black.opacity(0.3), radius: 3)
+                            .padding(6)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+                .opacity(isSelecting && !isSelected ? 0.75 : 1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(pick.item.name)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Text(pick.statusWord)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.inkSecondary)
+                    .lineLimit(1)
+            }
+        }
+        .contentShape(Rectangle())
     }
 
     private var accessibilityText: String {

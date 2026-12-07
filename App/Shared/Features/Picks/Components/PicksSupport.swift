@@ -105,7 +105,19 @@ struct DestinationLink<Label: View>: View {
     }
 }
 
-/// Opens a pick's detail page from anywhere inside a screen that hosts one (`.pickDetailHost()`).
+/// A tap that opens a pick's detail page: a `Destination.pick` push onto whichever stack it's in
+/// (the tab's stack on iPhone, the detail column on Mac), so it lands in `router.path`.
+struct PickLink<Label: View>: View {
+    let pickID: UUID
+    @ViewBuilder var label: () -> Label
+
+    var body: some View {
+        NavigationLink(value: Destination.pick(pickID)) { label() }
+    }
+}
+
+/// Opens a pick's detail page from code (a swipe deck, a tap gesture, a list's primary action).
+/// Taps on rows and tiles use `PickLink` instead; this is only for opens with no link to tap.
 struct OpenPickAction {
     let open: (UUID) -> Void
     func callAsFunction(_ id: UUID) { open(id) }
@@ -125,7 +137,7 @@ private struct PickDetailHost: ViewModifier {
 }
 
 extension View {
-    /// Lets rows inside this screen push a pick's detail page.
+    /// Lets code inside this screen push a pick's detail page (see `OpenPickAction`).
     func pickDetailHost() -> some View { modifier(PickDetailHost()) }
 
     /// Injects all five services (and the container) for previews.

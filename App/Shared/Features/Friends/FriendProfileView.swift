@@ -20,6 +20,9 @@ struct FriendProfileView: View {
     @State private var showSongPicker = false
     @State private var showInvite = false
     @State private var heroVisible = true
+    /// Bumped once Echo has fetched tags for this friend's top artists, so the summary (and the
+    /// hero's headline) is worked out again with them.
+    @State private var tagsWarmed = 0
     @AppStorage(CollectionStyle.storageKey) private var collectionStyle: CollectionStyle = .grid
 
     var body: some View {
@@ -35,6 +38,7 @@ struct FriendProfileView: View {
         .onChange(of: library.friend(friendID) == nil) { _, gone in
             if gone { dismiss() }
         }
+        .task(id: friendID) { await warmTags() }
     }
 
     // MARK: Page
@@ -42,7 +46,7 @@ struct FriendProfileView: View {
     private func profile(_ friend: Friend) -> some View {
         let stats = library.stats(for: friend)
         let theirPicks = library.picks(from: friend.id).sorted { $0.addedAt > $1.addedAt }
-        let summary = echo.summarize(library.tasteProfile(for: friend.id), picks: theirPicks)
+        let summary = tasteSummary(for: friend, picks: theirPicks)
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -90,6 +94,24 @@ struct FriendProfileView: View {
         }
         .sheet(isPresented: $showInvite) { InviteSheet() }
         .pickDetailHost()
+    }
+
+    // MARK: Taste
+
+    private func tasteSummary(for friend: Friend, picks: [Pick]) -> TasteSummary {
+        _ = tagsWarmed  // re-summarize once tags arrive
+        return echo.summarize(library.tasteProfile(for: friend.id), picks: picks)
+    }
+
+    /// Fetches genre tags for the friend's top artists (cached by Echo) before the summary is relied on.
+    private func warmTags() async {
+        guard library.friend(friendID) != nil else { return }
+        let picks = library.picks(from: friendID)
+        let artists = echo.summarize(library.tasteProfile(for: friendID), picks: picks).topArtists.map(\.name)
+        guard !artists.isEmpty else { return }
+        let tags = await echo.tags(forArtists: artists)
+        guard !Task.isCancelled, !tags.isEmpty else { return }
+        tagsWarmed += 1
     }
 
     // MARK: Who they are
@@ -157,6 +179,16 @@ struct FriendProfileView: View {
             } else {
                 HStack(alignment: .center, spacing: Theme.Space.s) {
                     FilterChips(options: reactionOptions(picks), selection: $reactionFilter)
+                        // The chips scroll; fade them out before the toggle instead of running under it
+                        // (still letting the selected chip bleed past the page edge on the left).
+                        .mask {
+                            HStack(spacing: 0) {
+                                Rectangle()
+                                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                                    .frame(width: 24)
+                            }
+                            .padding(.leading, -16)
+                        }
                     CollectionStyleToggle(style: $collectionStyle)
                 }
                 if filtered.isEmpty {

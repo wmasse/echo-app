@@ -13,6 +13,7 @@ struct LibraryView: View {
     @State private var filter = PickFilter()
     @State private var sort: PickSort = .newest
     @State private var selection: Set<UUID> = []
+    /// The list view's primary action (tap / double-click / Return) has no link to tap, so it pushes from here.
     @State private var openPickID: UUID?
     @AppStorage(CollectionStyle.storageKey) private var collectionStyle: CollectionStyle = .grid
     #if os(iOS)
@@ -90,7 +91,6 @@ struct LibraryView: View {
             .padding(.horizontal, Theme.Space.page)
             .padding(.bottom, Theme.Space.xxxl)
         }
-        .environment(\.openPick, OpenPickAction { openPickID = $0 })
     }
 
     private func list(_ results: [Pick]) -> some View {
